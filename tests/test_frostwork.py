@@ -80,3 +80,14 @@ def test_explicit_encoding_and_content_type_charset():
 def test_unsupported_css_is_explicit():
     with pytest.raises(UnsupportedSelector):
         Page().field("x", "a:hover").extract("<a>link</a>")
+
+
+def test_w3lib_encoding_api_surface():
+    from frostwork.encoding import (
+        bom_encoding, codec_name, declared_encoding, decode, detect_encoding,
+    )
+    assert bom_encoding(b"\\xef\\xbb\\xbfhello") == ("UTF-8", 3)
+    assert codec_name("latin1") == "cp1252"
+    assert declared_encoding(b'<meta charset="gbk">') == "GBK"
+    assert decode(b"caf\\xe9", "windows-1252") == "café"
+    assert detect_encoding(b"<p>hello</p>") == "UTF-8"

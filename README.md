@@ -1,10 +1,10 @@
 # Frostwork
 
-**A pure-Python HTML navigation and extraction compatibility layer, developed for Android-first Python runtimes.**
+**A pure-Python HTML navigation, encoding, and extraction compatibility layer for DroidPy's Android-first Python runtime.**
 
 Frostwork is being separated from DroidPy into an independently maintained Python project. The first recovered implementation is the DroidPy pure-Python compatibility layer originally added on 2026-11-25 and incrementally fixed through 2026-11-25. This repository preserves that implementation as the starting point; it does **not** claim full feature or performance parity with every upstream Frostwork release.
 
-## Project goals
+## Important package-name distinction\n\nThe upstream Scrapy project already owns the PyPI distribution named `frostwork` and provides a Rust/PyO3 implementation. This repository is DroidPy's Android compatibility implementation, not a fork or release of that upstream package. Its installable project name is `droidpy-frostwork-compat`, while its Python import namespace remains `frostwork` so DroidPy can provide the API surface consumed by `w3lib 2.6`. Do not publish this project under the `frostwork` distribution name.\n\n## Project goals
 
 - Keep the core implementation pure Python and usable on Android ARM64 without Rust, Cargo, or Maturin.
 - Provide the `navigation()` result shape and behavior needed by the w3lib 2.6 integration path.
