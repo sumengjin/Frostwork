@@ -10,7 +10,7 @@ import re
 from html.parser import HTMLParser
 from typing import Optional
 
-_LABELS = {
+_LABELS = {\n    "x-user-defined": "x-user-defined",
     "utf-8": "UTF-8", "utf8": "UTF-8", "unicode-1-1-utf-8": "UTF-8",
     "ascii": "windows-1252", "us-ascii": "windows-1252",
     "iso-8859-1": "windows-1252", "iso8859-1": "windows-1252",

@@ -98,3 +98,17 @@ def test_navigation_refresh_uses_base_when_base_result_is_disabled():
     nav = navigation(html, "https://example.com/start", base_url=False)
     assert nav.base_url is None
     assert nav.meta_refresh == (1.0, "https://example.com/shop/deal")
+
+
+def test_page_extract_uses_bom_and_forced_encoding_precedence():
+    html = b"\xef\xbb\xbf<p>caf\xc3\xa9</p>"
+    item = Page().field("text", "p::text").extract(
+        html, encoding="windows-1252", url="https://example.com/"
+    )
+    assert item.get("text") == "café"
+
+    forced = Page().field("text", "p::text").extract(
+        b'<meta charset="windows-1252"><p>caf\xe9</p>',
+        encoding="windows-1252", content_type="text/html; charset=utf-8",
+    )
+    assert forced.get("text") == "café"

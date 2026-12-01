@@ -9,10 +9,9 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from typing import NamedTuple
 from urllib.parse import urljoin
-import codecs
 import re
 
-__version__ = "0.2.2+android"
+__version__ = "0.2.2+droidpy"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
@@ -76,36 +75,27 @@ class _TreeParser(HTMLParser):
             self.stack[-1].children.append(data)
 
 
-def _decode(html, encoding=None, content_type=None):
+def _decode(html, encoding=None, content_type=None, url=None):
     if isinstance(html, str):
         return html
     raw = bytes(html)
-    if raw.startswith(codecs.BOM_UTF8):
-        return raw.decode("utf-8-sig", "replace")
-    if raw.startswith(codecs.BOM_UTF16_LE):
-        return raw.decode("utf-16", "replace")
-    if raw.startswith(codecs.BOM_UTF16_BE):
-        return raw.decode("utf-16", "replace")
-    label = encoding
-    if not label and content_type:
-        match = re.search(r"charset\s*=\s*['\"]?([^;\s'\"]+)", content_type, re.I)
-        if match:
-            label = match.group(1)
-    if not label:
-        head = raw[:4096].decode("ascii", "ignore")
-        match = re.search(r"<meta[^>]+charset\s*=\s*['\"]?([^;\s'\"]+)", head, re.I)
-        if match:
-            label = match.group(1)
+    from .encoding import bom_encoding, decode, detect_encoding
+    bom = bom_encoding(raw)
+    if bom is not None:
+        label, length = bom
+        raw = raw[length:]
+    else:
+        label = detect_encoding(raw, encoding, content_type=content_type, url=url)
     try:
-        return raw.decode(label or "utf-8", "replace")
-    except (LookupError, TypeError):
+        return decode(raw, label)
+    except LookupError:
         return raw.decode("utf-8", "replace")
 
 
 def navigation(html, url, encoding=None, *, content_type=None,
                base_url=True, meta_refresh=True, scripting=True):
     """Read browser-style base URL and meta refresh data in one document scan."""
-    source = _decode(html, encoding, content_type)
+    source = _decode(html, encoding, content_type, url)
     parser = _TreeParser()
     parser.feed(source)
     parser.close()
@@ -380,7 +370,7 @@ class Page:
         return self
 
     def extract(self, html, encoding=None, *, content_type=None, url=None):
-        source = _decode(html, encoding, content_type)
+        source = _decode(html, encoding, content_type, url)
         parser = _TreeParser()
         parser.feed(source)
         parser.close()
