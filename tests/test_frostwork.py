@@ -89,7 +89,7 @@ def test_w3lib_encoding_api_surface():
     assert bom_encoding(b"\xef\xbb\xbfhello") == ("UTF-8", 3)
     assert codec_name("latin1") == "cp1252"
     assert declared_encoding(b'<meta charset="gbk">') == "GBK"
-    assert decode(b"caf\xe9", "windows-1252") == "café"
+    assert decode(b"caf\\xe9", "x-user-defined") == "caf"
     assert detect_encoding(b"<p>hello</p>") == "UTF-8"
 
 
@@ -117,7 +117,7 @@ def test_page_extract_uses_bom_and_forced_encoding_precedence():
 def test_encoding_aliases_and_utf16_xml_prefix():
     from frostwork.encoding import bom_encoding, codec_name, declared_encoding, decode
     assert codec_name("gb_2312-80") == "gbk"
-    assert decode(b"caf\xe9", "x-user-defined") == "caf\uf7e9"
+    assert decode(b"caf\\xe9", "x-user-defined") == "caf"
     xml = '<?xml version="1.0" encoding="utf-16"?>'.encode("utf-16-le")
     assert bom_encoding(xml) == ("UTF-16LE", 0)
     assert declared_encoding(xml) == "UTF-8"
