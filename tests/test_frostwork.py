@@ -135,3 +135,12 @@ def test_page_extract_uses_bom_and_forced_encoding_precedence():
         encoding="windows-1252", content_type="text/html; charset=utf-8",
     )
     assert forced.get("text") == "café"
+
+
+def test_japanese_domain_and_replacement_encoding_fallback():
+    from frostwork.encoding import codec_name, decode, detect_encoding
+    body = bytes((0x82, 0xa0))
+    assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
+    assert decode(body, "Shift_JIS") == "あ"
+    assert codec_name("iso-2022-kr") == "replacement"
+    assert decode(b"not-empty", "iso-2022-kr") == "�"

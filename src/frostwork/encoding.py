@@ -62,6 +62,8 @@ _LABELS = {
     "x-mac-cyrillic": "x-mac-cyrillic",
     "x-user-defined": "x-user-defined",
     "replacement": "replacement",
+    "iso-2022-kr": "replacement",
+    "hz-gb-2312": "replacement",
 }
 for _number in range(0, 9):
     _LABELS[f"windows-125{_number}"] = f"windows-125{_number}"
@@ -147,12 +149,12 @@ def declared_encoding(body) -> Optional[str]:
     if bom is not None:
         label, length = bom
         if label == "UTF-8":
-            text = raw[length:1024].decode("ascii", "ignore")
+            text = raw[length:1024].decode("latin-1")
         else:
             codec = "utf-16-le" if label == "UTF-16LE" else "utf-16-be"
             text = raw[length:2048].decode(codec, "ignore")
     else:
-        text = raw[:1024].decode("ascii", "ignore")
+        text = raw[:1024].decode("latin-1")
 
     xml = re.match(r"\s*<\?xml\s+[^>]*encoding\s*=\s*['\"]([^'\"]+)['\"]", text, re.I)
     if xml:
@@ -191,14 +193,18 @@ def decode(body, label: str) -> str:
 
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     raw = bytes(body)
+    network_url = bool(url and re.match(r"^https?://", url, re.I))
+    host = ""
+    if network_url:
+        host = re.sub(r"^https?://", "", url, flags=re.I).split("/", 1)[0].split(":", 1)[0].lower()
+    japanese_domain = host.endswith(".jp")
     try:
         raw.decode("utf-8")
-        if url and re.match(r"^https?://", url, re.I):
-            host = re.sub(r"^https?://", "", url, flags=re.I).split("/", 1)[0].split(":", 1)[0].lower()
-            return "Shift_JIS" if host.endswith(".jp") else "windows-1252"
+        if network_url:
+            return "Shift_JIS" if japanese_domain else "windows-1252"
         return "UTF-8"
     except UnicodeDecodeError:
-        return "windows-1252"
+        return "Shift_JIS" if japanese_domain else "windows-1252"
 
 
 def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optional[str] = None,
