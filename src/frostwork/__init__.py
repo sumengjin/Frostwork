@@ -16,7 +16,7 @@ __version__ = "0.2.2+android"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
-_REFRESH = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*[;,]\s*url\s*=\s*(.*?)\s*$", re.I | re.S)
+_REFRESH = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:(?:[;,]|\s+)\s*url\s*=\s*(.*?))?\s*$", re.I | re.S)
 
 
 class MetaRefresh(NamedTuple):
@@ -38,7 +38,10 @@ class _Node:
 
     def __init__(self, tag="", attrs=None, parent=None):
         self.tag = tag.lower()
-        self.attrs = dict(attrs or ())
+        self.attrs = {}
+        for key, value in (attrs or ()):
+            if key not in self.attrs:
+                self.attrs[key] = value or ""
         self.parent = parent
         self.children = []
 
@@ -101,41 +104,53 @@ def _decode(html, encoding=None, content_type=None):
 
 def navigation(html, url, encoding=None, *, content_type=None,
                base_url=True, meta_refresh=True, scripting=True):
-    """Read the first usable base URL and shortest meta-refresh declaration."""
+    """Read browser-style base URL and meta refresh data in one document scan."""
     source = _decode(html, encoding, content_type)
     parser = _TreeParser()
     parser.feed(source)
-    base = url if base_url else None
-    refresh = None
     parser.close()
+
+    effective_base = url
+    base_found = False
+    refresh_candidate = None
     for node in _walk(parser.root):
         ancestor = node.parent
-        inside_noscript = False
+        ignored = False
         while ancestor is not None:
-            if ancestor.tag == "noscript":
-                inside_noscript = True
+            if ancestor.tag == "template" or (scripting and ancestor.tag == "noscript"):
+                ignored = True
                 break
             ancestor = ancestor.parent
-        if scripting and inside_noscript:
+        if ignored:
             continue
-        if base_url and node.tag == "base" and base == url:
+
+        if node.tag == "base" and not base_found:
             href = node.attrs.get("href")
             if href:
                 candidate = urljoin(url, href.strip())
-                if candidate:
-                    base = candidate
+                if candidate and not candidate.lower().startswith(("data:", "javascript:")):
+                    effective_base = candidate
+                    base_found = True
+
         if meta_refresh and node.tag == "meta":
             if node.attrs.get("http-equiv", "").strip().lower() != "refresh":
                 continue
             match = _REFRESH.match(node.attrs.get("content", ""))
             if not match:
                 continue
-            delay = float(match.group(1))
-            target = match.group(2).strip().strip("\"'")
-            resolved = urljoin(base or url, target) if target else (base or url)
-            if refresh is None or delay <= refresh.delay:
-                refresh = MetaRefresh(delay, resolved)
-    return Navigation(base, refresh)
+            delay = float(int(float(match.group(1))))
+            target = match.group(2)
+            if target is not None:
+                target = target.strip().strip(chr(34) + chr(39))
+            if refresh_candidate is None or delay <= refresh_candidate[0]:
+                refresh_candidate = (delay, target)
+
+    refresh = None
+    if refresh_candidate is not None:
+        delay, target = refresh_candidate
+        destination = urljoin(effective_base, target) if target else effective_base
+        refresh = MetaRefresh(delay, destination)
+    return Navigation(effective_base if base_url else None, refresh)
 
 
 def _walk(node):

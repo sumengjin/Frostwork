@@ -91,3 +91,10 @@ def test_w3lib_encoding_api_surface():
     assert declared_encoding(b'<meta charset="gbk">') == "GBK"
     assert decode(b"caf\xe9", "windows-1252") == "café"
     assert detect_encoding(b"<p>hello</p>") == "UTF-8"
+
+
+def test_navigation_refresh_uses_base_when_base_result_is_disabled():
+    html = b'<base href="/shop/"><template><meta http-equiv="refresh" content="0;url=/ignored"></template><meta http-equiv="refresh" content="1.8 url=deal">'
+    nav = navigation(html, "https://example.com/start", base_url=False)
+    assert nav.base_url is None
+    assert nav.meta_refresh == (1.0, "https://example.com/shop/deal")
