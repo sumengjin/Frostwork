@@ -1,0 +1,41 @@
+# Compatibility matrix
+
+This document describes the recovered 0.2.2+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
+
+## Navigation
+
+| Capability | Status | Notes |
+|---|---|---|
+| `navigation(html, url, encoding=None, content_type=None, base_url=True, meta_refresh=True, scripting=True)` | Implemented subset | Returns `Navigation(base_url, meta_refresh)`. |
+| First usable `<base href>` | Implemented | Resolved with `urllib.parse.urljoin`. |
+| Meta refresh | Implemented subset | Selects the shortest delay; ties resolve to the later declaration. |
+| Ignore refresh inside `noscript` when scripting is enabled | Implemented | Uses ancestor inspection. |
+| UTF-8 / UTF-16 BOM | Implemented | Decodes with replacement for invalid sequences. |
+| Explicit encoding / HTTP charset / basic meta charset | Implemented | Not the full browser encoding-sniffing algorithm. |
+
+## Extraction
+
+| API / syntax | Status |
+|---|---|
+| `Page.field(name, selector, syntax="css", map=None)` | Implemented |
+| `Page.field_all(...)` | Implemented |
+| `Page.field_join(..., separator=" ")` | Implemented |
+| `Item.get()`, `value()`, `get_all()`, `to_dict()` | Implemented |
+| `extract(html, {name: selector}, strict=True)` | Implemented helper |
+| CSS tag, `*`, `#id`, `.class` | Implemented subset |
+| CSS attribute presence and exact equality | Implemented subset |
+| CSS descendant and child combinators | Implemented subset |
+| CSS `::text` and `::attr(name)` | Implemented extension |
+| XPath child / descendant paths | Implemented subset |
+| XPath simple `[@attr]` and `[@attr='value']` predicates | Implemented subset |
+| XPath terminal `/text()` and `/@attr` | Implemented subset |
+
+## Explicitly unsupported / not promised
+
+- Full CSS selector grammar, pseudo-classes, pseudo-elements, sibling combinators, selector groups, and all escaping rules.
+- Full XPath 1.0 / 2.0, arbitrary axes, functions, unions, positional predicates, and namespace handling.
+- Browser-equivalent HTML5 tree construction and malformed-markup recovery.
+- Complete WHATWG character encoding detection.
+- Streaming extraction, parser performance parity, and full upstream Frostwork API parity.
+
+Unsupported syntax should raise `UnsupportedSelector` where detected. If a construct is not recognized correctly, add a regression test before claiming support.
