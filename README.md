@@ -1,0 +1,81 @@
+# Frostwork
+
+**A pure-Python HTML navigation and extraction compatibility layer, developed for Android-first Python runtimes.**
+
+Frostwork is being separated from DroidPy into an independently maintained Python project. The first recovered implementation is the DroidPy pure-Python compatibility layer originally added on 2026-11-25 and incrementally fixed through 2026-11-25. This repository preserves that implementation as the starting point; it does **not** claim full feature or performance parity with every upstream Frostwork release.
+
+## Project goals
+
+- Keep the core implementation pure Python and usable on Android ARM64 without Rust, Cargo, or Maturin.
+- Provide the `navigation()` result shape and behavior needed by the w3lib 2.6 integration path.
+- Provide a practical, explicit subset of HTML extraction through CSS selectors, XPath selectors, and named fields.
+- Keep unsupported selector behavior explicit instead of silently returning misleading results.
+- Maintain a portable test suite that runs outside Android as well as in DroidPy's CI.
+- Evolve the API and compatibility matrix independently from the DroidPy application.
+
+## Current status
+
+**Recovered baseline: 0.2.2+android — early compatibility implementation.**
+
+Implemented today:
+
+- `navigation()`: base URL discovery and shortest meta-refresh selection.
+- UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, and a basic meta charset fallback.
+- `Page.field()`, `Page.field_all()`, and `Page.field_join()`.
+- `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
+- Common CSS tag, id, class, attribute-presence and attribute-equality selectors; descendant and child combinators; `::text` and `::attr(name)`.
+- A deliberately limited XPath subset for child/descendant paths, simple attribute predicates, terminal `/text()`, and `/@attribute`.
+- Explicit `UnsupportedSelector` errors for unsupported syntax.
+
+Not yet implemented: complete CSS or XPath standards, HTML5 tree-construction parity, the full WHATWG encoding-sniffing algorithm, streaming parsing, every upstream Frostwork API, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
+
+## Installation
+
+For development:
+
+```bash
+python -m pip install -e ".[test]"
+python -m pytest
+```
+
+The package is pure Python and has no runtime third-party dependencies.
+
+## Basic usage
+
+```python
+from frostwork import Page, navigation
+
+nav = navigation(
+    b'<base href="/shop/"><meta http-equiv="refresh" content="3;url=sale">',
+    "https://example.com/products",
+)
+print(nav.base_url)
+print(nav.meta_refresh)
+
+item = (
+    Page()
+    .field("title", "article h1::text")
+    .field_all("images", "img::attr(src)")
+    .field_join("description", "//article//p/text()", " ", syntax="xpath")
+    .extract(html, url="https://example.com")
+)
+print(item.to_dict())
+```
+
+## Android / DroidPy integration
+
+DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy should consume a pinned Frostwork release or source revision rather than silently maintaining a second divergent copy.
+
+The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. That workaround remains a separate deployment choice; it does not replace the goal of developing Frostwork independently.
+
+## Development principles
+
+1. Keep the runtime dependency-free unless a dependency is demonstrably Android-compatible.
+2. Do not add Rust/native build requirements to the Android baseline.
+3. Add tests before expanding selector or navigation behavior.
+4. Document unsupported behavior and compatibility boundaries.
+5. Preserve the original recovered implementation and test history when making major rewrites.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
