@@ -1,7 +1,7 @@
 """Pure-Python encoding compatibility surface used by w3lib 2.6 on Android.
 
-This module intentionally implements the Frostwork encoding API consumed by w3lib.
-It is a compatibility fallback, not a complete WHATWG Encoding Standard engine.
+This module implements the Frostwork encoding API consumed by w3lib. It is an
+Android fallback, not a complete WHATWG Encoding Standard implementation.
 """
 from __future__ import annotations
 
@@ -10,28 +10,58 @@ import re
 from html.parser import HTMLParser
 from typing import Optional
 
-_LABELS = {\n    "x-user-defined": "x-user-defined",
-    "utf-8": "UTF-8", "utf8": "UTF-8", "unicode-1-1-utf-8": "UTF-8",
-    "ascii": "windows-1252", "us-ascii": "windows-1252",
-    "iso-8859-1": "windows-1252", "iso8859-1": "windows-1252",
-    "latin1": "windows-1252", "latin-1": "windows-1252", "l1": "windows-1252",
-    "cp1252": "windows-1252", "windows-1252": "windows-1252",
-    "utf-16": "UTF-16LE", "utf-16le": "UTF-16LE", "utf-16-le": "UTF-16LE",
-    "utf-16be": "UTF-16BE", "utf-16-be": "UTF-16BE",
-    "shift_jis": "Shift_JIS", "shift-jis": "Shift_JIS", "sjis": "Shift_JIS",
-    "windows-31j": "Shift_JIS", "x-sjis": "Shift_JIS",
-    "euc-jp": "EUC-JP", "euc_jp": "EUC-JP",
-    "gbk": "GBK", "gb2312": "GBK", "gb_2312-80": "GBK",
-    "big5": "Big5", "big5-hkscs": "Big5",
-    "euc-kr": "EUC-KR", "euc_kr": "EUC-KR",
-    "iso-8859-2": "ISO-8859-2", "iso8859-2": "ISO-8859-2",
-    "iso-8859-5": "ISO-8859-5", "iso8859-5": "ISO-8859-5",
-    "iso-8859-7": "ISO-8859-7", "iso8859-7": "ISO-8859-7",
-    "iso-8859-8": "ISO-8859-8", "iso8859-8": "ISO-8859-8",
-    "iso-8859-9": "windows-1254", "latin5": "windows-1254",
-    "windows-874": "windows-874", "tis-620": "windows-874",
-    "koi8-r": "KOI8-R", "koi8-u": "KOI8-U", "ibm866": "IBM866",
-    "macintosh": "macintosh", "x-mac-cyrillic": "x-mac-cyrillic",
+_LABELS = {
+    "utf-8": "UTF-8",
+    "utf8": "UTF-8",
+    "unicode-1-1-utf-8": "UTF-8",
+    "ascii": "windows-1252",
+    "us-ascii": "windows-1252",
+    "iso-8859-1": "windows-1252",
+    "iso8859-1": "windows-1252",
+    "latin1": "windows-1252",
+    "latin-1": "windows-1252",
+    "l1": "windows-1252",
+    "cp1252": "windows-1252",
+    "windows-1252": "windows-1252",
+    "utf-16": "UTF-16LE",
+    "utf-16le": "UTF-16LE",
+    "utf-16-le": "UTF-16LE",
+    "utf-16be": "UTF-16BE",
+    "utf-16-be": "UTF-16BE",
+    "shift_jis": "Shift_JIS",
+    "shift-jis": "Shift_JIS",
+    "sjis": "Shift_JIS",
+    "windows-31j": "Shift_JIS",
+    "x-sjis": "Shift_JIS",
+    "euc-jp": "EUC-JP",
+    "euc_jp": "EUC-JP",
+    "gbk": "GBK",
+    "gb2312": "GBK",
+    "gb_2312-80": "GBK",
+    "gb-2312-80": "GBK",
+    "big5": "Big5",
+    "big5-hkscs": "Big5",
+    "euc-kr": "EUC-KR",
+    "euc_kr": "EUC-KR",
+    "iso-8859-2": "ISO-8859-2",
+    "iso8859-2": "ISO-8859-2",
+    "iso-8859-5": "ISO-8859-5",
+    "iso8859-5": "ISO-8859-5",
+    "iso-8859-7": "ISO-8859-7",
+    "iso8859-7": "ISO-8859-7",
+    "iso-8859-8": "ISO-8859-8",
+    "iso8859-8": "ISO-8859-8",
+    "iso-8859-9": "windows-1254",
+    "latin5": "windows-1254",
+    "windows-874": "windows-874",
+    "tis-620": "windows-874",
+    "koi8-r": "KOI8-R",
+    "koi8-u": "KOI8-U",
+    "ibm866": "IBM866",
+    "macintosh": "macintosh",
+    "x-mac-cyrillic": "x-mac-cyrillic",
+    "x-user-defined": "x-user-defined",
+    "replacement": "replacement",
 }
 for _number in range(0, 9):
     _LABELS[f"windows-125{_number}"] = f"windows-125{_number}"
@@ -41,26 +71,37 @@ for _number in (3, 4, 6, 10, 11, 13, 14, 15, 16):
     _LABELS[f"iso8859-{_number}"] = f"ISO-8859-{_number}"
 
 _CODECS = {
-    "UTF-8": "utf-8", "UTF-16LE": "utf-16-le", "UTF-16BE": "utf-16-be",
-    "Shift_JIS": "cp932", "EUC-JP": "euc_jp", "GBK": "gbk",
-    "Big5": "big5hkscs", "EUC-KR": "cp949", "IBM866": "cp866",
-    "macintosh": "mac_roman", "x-mac-cyrillic": "mac_cyrillic",
-    "windows-874": "cp874", "KOI8-R": "koi8-r", "KOI8-U": "koi8-u",
+    "UTF-8": "utf-8",
+    "UTF-16LE": "utf-16-le",
+    "UTF-16BE": "utf-16-be",
+    "Shift_JIS": "cp932",
+    "EUC-JP": "euc_jp",
+    "GBK": "gbk",
+    "Big5": "big5hkscs",
+    "EUC-KR": "cp949",
+    "IBM866": "cp866",
+    "macintosh": "mac_roman",
+    "x-mac-cyrillic": "mac_cyrillic",
+    "windows-874": "cp874",
+    "KOI8-R": "koi8-r",
+    "KOI8-U": "koi8-u",
 }
 for _number in range(0, 9):
     _CODECS[f"windows-125{_number}"] = f"cp125{_number}"
 for _number in (2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16):
     _CODECS[f"ISO-8859-{_number}"] = f"iso8859-{_number}"
 
+
 def resolve_label(label: str) -> Optional[str]:
     if not isinstance(label, str):
         return None
-    key = label.strip().lower().replace("_", "-")
-    return _LABELS.get(key)
+    return _LABELS.get(label.strip().lower().replace("_", "-"))
+
 
 def codec_name(label: str) -> Optional[str]:
     name = resolve_label(label)
     return None if name is None else _CODECS.get(name, name.lower())
+
 
 def bom_encoding(body) -> Optional[tuple[str, int]]:
     raw = bytes(body)
@@ -70,16 +111,23 @@ def bom_encoding(body) -> Optional[tuple[str, int]]:
         return "UTF-16LE", 2
     if raw.startswith(codecs.BOM_UTF16_BE):
         return "UTF-16BE", 2
+    if raw.startswith(b"<\x00?\x00x\x00m\x00l\x00"):
+        return "UTF-16LE", 0
+    if raw.startswith(b"\x00<\x00?\x00x\x00m\x00l"):
+        return "UTF-16BE", 0
     return None
+
 
 def _charset(value: str) -> Optional[str]:
     match = re.search(r"charset\s*=\s*['\"]?([^;\s,'\"]+)", value, re.I)
     return resolve_label(match.group(1)) if match else None
 
+
 class _MetaScanner(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.result = None
+
     def handle_starttag(self, tag, attrs):
         if self.result is not None or tag.lower() != "meta":
             return
@@ -92,26 +140,26 @@ class _MetaScanner(HTMLParser):
         elif values.get("http-equiv", "").strip().lower() == "content-type":
             self.result = _charset(values.get("content", ""))
 
+
 def declared_encoding(body) -> Optional[str]:
     raw = bytes(body)
-    if raw.startswith(codecs.BOM_UTF8):
-        raw = raw[3:]
-    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        marker = codecs.BOM_UTF16_LE if raw.startswith(codecs.BOM_UTF16_LE) else codecs.BOM_UTF16_BE
-        raw = raw[2:]
-        try:
-            text = raw[:2048].decode("utf-16-le" if marker == codecs.BOM_UTF16_LE else "utf-16-be", "ignore")
-        except Exception:
-            text = ""
+    bom = bom_encoding(raw)
+    if bom is not None:
+        label, length = bom
+        if label == "UTF-8":
+            text = raw[length:1024].decode("ascii", "ignore")
+        else:
+            codec = "utf-16-le" if label == "UTF-16LE" else "utf-16-be"
+            text = raw[length:2048].decode(codec, "ignore")
     else:
         text = raw[:1024].decode("ascii", "ignore")
-    if not text:
-        text = raw[:1024].decode("ascii", "ignore")
+
     xml = re.match(r"\s*<\?xml\s+[^>]*encoding\s*=\s*['\"]([^'\"]+)['\"]", text, re.I)
     if xml:
         name = resolve_label(xml.group(1))
         if name:
             return "UTF-8" if name in ("UTF-16LE", "UTF-16BE") else name
+
     scanner = _MetaScanner()
     try:
         scanner.feed(text)
@@ -124,6 +172,7 @@ def declared_encoding(body) -> Optional[str]:
     if name == "x-user-defined":
         return "windows-1252"
     return name
+
 
 def decode(body, label: str) -> str:
     name = resolve_label(label)
@@ -139,6 +188,7 @@ def decode(body, label: str) -> str:
         raise LookupError(f"unsupported encoding: {name}")
     return raw.decode(codec, "replace")
 
+
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     raw = bytes(body)
     try:
@@ -150,6 +200,7 @@ def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     except UnicodeDecodeError:
         return "windows-1252"
 
+
 def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optional[str] = None,
                     url: Optional[str] = None, explain: bool = False):
     if isinstance(html, str):
@@ -158,7 +209,7 @@ def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optio
         raw = bytes(html)
         bom = bom_encoding(raw)
         if bom:
-            result, source = bom[0], "bom"
+            result, source = bom[0], "bom" if bom[1] else "utf16-prefix"
         elif encoding and resolve_label(encoding):
             result, source = resolve_label(encoding), "encoding"
         elif content_type and _charset(content_type):
@@ -169,3 +220,9 @@ def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optio
             if result is None:
                 result = autodetect_encoding(raw, url=url)
     return (result, source) if explain else result
+
+
+__all__ = [
+    "autodetect_encoding", "bom_encoding", "codec_name", "declared_encoding",
+    "decode", "detect_encoding", "resolve_label",
+]
