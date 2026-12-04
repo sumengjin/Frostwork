@@ -32,3 +32,11 @@
 
 - Add html5lib + cssselect2 + elementpath pure-Python selector backend; expose positional extract/extract_grouped, Page many/one groups, and schema checks.
 - Expand Page/Item cardinality, grouping, and JSON APIs while preserving explicit strict selector handling.
+
+## 0.3.0+android — pure-Python selector API expansion
+
+- Add an html5lib HTML5 tree builder, cssselect2 CSS matching, and elementpath XPath evaluation.
+- Align top-level `extract()` with Frostwork's positional result-column API and add `extract_grouped()`.
+- Expand `Page` with nested `many()` / `one()` groups, schema checks, response extraction, and navigation extraction.
+- Align `Item` cardinality behavior, including `get()`, `get_all()`, `value()`, `empty_fields()`, and JSON output.
+- Keep the Android dependency stack pure Python and preserve the local-only w3lib dependency alias.
