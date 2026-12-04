@@ -1,8 +1,8 @@
-"""Pure-Python selector backend for Frostwork.
+"""Selector backends for Frostwork.
 
-The backend uses html5lib for browser-style HTML tree construction, cssselect2
-for CSS selectors, and elementpath for XPath. All are Python implementations;
-no Rust, Cargo, Maturin, lxml, or platform-specific wheel is required.
+The default browser backend is pure Python (html5lib/cssselect2/elementpath).
+An optional lxml backend is enabled when the Android Termux lxml package is
+installed; it is never a required dependency of the default package.
 """
 from __future__ import annotations
 
@@ -12,7 +12,29 @@ from xml.etree import ElementTree as ET
 from . import UnsupportedSelector
 
 
-def parse_document(source: str):
+def _is_element(value):
+    return isinstance(value, ET.Element) or (
+        type(value).__module__.startswith("lxml.")
+        and hasattr(value, "tag")
+        and hasattr(value, "attrib")
+    )
+
+
+def parse_document(source: str, parser="browser"):
+    if parser == "lxml":
+        try:
+            from lxml import html as lxml_html
+        except ImportError as exc:
+            raise RuntimeError(
+                "parser='lxml' requires the Android-compatible lxml package; "
+                "install it from the Termux repository or use parser='browser'"
+            ) from exc
+        try:
+            return lxml_html.document_fromstring(source)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"unable to parse HTML with lxml: {exc}") from exc
+    if parser != "browser":
+        raise ValueError("parser must be 'browser' or 'lxml'")
     import html5lib
 
     tree = html5lib.parse(
@@ -39,12 +61,22 @@ def _split_extension(selector: str):
     return value, None, False
 
 
-def _css_elements(root, selector: str):
+def _css_elements(root, selector: str, parser="browser"):
+    if re.search(r":(?:hover|active|focus|visited|link|target|focus-within|focus-visible)\b", selector):
+        raise UnsupportedSelector("Dynamic browser-state pseudo-classes are unsupported")
+
+    if parser == "lxml" and hasattr(root, "cssselect"):
+        try:
+            return root.cssselect(selector)
+        except ImportError:
+            # cssselect2 below remains a pure-Python fallback for lxml trees.
+            pass
+        except Exception as exc:
+            raise UnsupportedSelector(str(exc)) from exc
+
     from cssselect2 import ElementWrapper, compile_selector_list
     from cssselect2.parser import SelectorError
 
-    if re.search(r":(?:hover|active|focus|visited|link|target|focus-within|focus-visible)\b", selector):
-        raise UnsupportedSelector("Dynamic browser-state pseudo-classes are unsupported")
     try:
         compiled = compile_selector_list(selector)
     except SelectorError as exc:
@@ -77,14 +109,17 @@ def _attribute_values(element, name: str, descendants: bool):
 
 
 def _outer_html(element) -> str:
+    if type(element).__module__.startswith("lxml."):
+        from lxml import html as lxml_html
+        return lxml_html.tostring(element, encoding="unicode", method="html")
     return ET.tostring(element, encoding="unicode", method="html")
 
 
-def _css_values(root, selector: str):
+def _css_values(root, selector: str, parser="browser"):
     expression, pseudo, descendants = _split_extension(selector)
     if not expression:
         raise UnsupportedSelector("CSS selector is empty")
-    elements = _css_elements(root, expression)
+    elements = _css_elements(root, expression, parser)
     if pseudo is None:
         return [_outer_html(node) for node in elements]
     if pseudo[0] == "text":
@@ -96,13 +131,25 @@ def _css_values(root, selector: str):
     ]
 
 
-def _xpath_values(root, selector: str):
-    import elementpath
-    from elementpath import XPath2Parser
-
+def _xpath_values(root, selector: str, parser="browser"):
     expression = selector.strip()
     if not expression.startswith(("/", "./", "../", "normalize-space(")):
         raise UnsupportedSelector("XPath must be an absolute or explicit relative path")
+
+    if parser == "lxml":
+        try:
+            results = root.xpath(expression)
+        except Exception as exc:
+            raise UnsupportedSelector(str(exc)) from exc
+        if isinstance(results, (str, bytes)) or not hasattr(results, "__iter__"):
+            results = [results]
+        return [
+            _outer_html(value) if _is_element(value) else str(value)
+            for value in results if value is not None
+        ]
+
+    import elementpath
+    from elementpath import XPath2Parser
 
     def evaluate(path):
         return elementpath.select(root, path, parser=XPath2Parser)
@@ -112,12 +159,9 @@ def _xpath_values(root, selector: str):
         return sorted(nodes, key=lambda node: positions.get(id(node), 1 << 60))
 
     try:
-        # XPath engines may yield reverse-axis intermediate results first. Text
-        # and attribute node sets have no parent pointer in ElementPath's public
-        # result, so resolve their owner elements and restore document order.
         if expression.endswith("/text()"):
             parent_path = expression[:-7]
-            owners = [node for node in evaluate(parent_path) if isinstance(node, ET.Element)]
+            owners = [node for node in evaluate(parent_path) if _is_element(node)]
             values = []
             for owner in document_order(owners):
                 if owner.text:
@@ -127,12 +171,14 @@ def _xpath_values(root, selector: str):
                         values.append(child.tail)
             return values
 
-        attr = re.search(r"/@([A-Za-z_][\\w:.-]*)$", expression)
+        attr = re.search(r"/@([A-Za-z_][\w:.-]*)$", expression)
         if attr:
             parent_path, name = expression[:attr.start()], attr.group(1)
             if parent_path == "//":
                 parent_path = "//*"
-            owners = [node for node in evaluate(parent_path) if isinstance(node, ET.Element)]
+            if parent_path.endswith("//"):
+                parent_path += "*"
+            owners = [node for node in evaluate(parent_path) if _is_element(node)]
             return [
                 node.attrib[name]
                 for node in document_order(owners)
@@ -147,15 +193,12 @@ def _xpath_values(root, selector: str):
 
     if isinstance(results, (str, bytes)) or not hasattr(results, "__iter__"):
         results = [results]
-    if results and all(isinstance(result, ET.Element) for result in results):
+    if results and all(_is_element(result) for result in results):
         results = document_order(results)
-    values = []
-    for result in results:
-        if isinstance(result, ET.Element):
-            values.append(_outer_html(result))
-        elif result is not None:
-            values.append(str(result))
-    return values
+    return [
+        _outer_html(result) if _is_element(result) else str(result)
+        for result in results if result is not None
+    ]
 
 
 def _syntax_for(selector, syntax=None):
@@ -170,37 +213,58 @@ def _syntax_for(selector, syntax=None):
     return selector, syntax
 
 
-def validate_selector(selector, syntax=None):
+def validate_selector(selector, syntax=None, parser="browser"):
     value, mode = _syntax_for(selector, syntax)
+    if parser not in ("browser", "lxml"):
+        raise ValueError("parser must be 'browser' or 'lxml'")
     if mode == "css":
         expression, _, _ = _split_extension(value)
         if not expression:
             raise UnsupportedSelector("CSS selector is empty")
-        _css_elements(parse_document("<html></html>"), expression)
+        if parser == "lxml":
+            try:
+                from lxml import html as lxml_html
+                dummy = lxml_html.document_fromstring("<html></html>")
+                if hasattr(dummy, "cssselect"):
+                    try:
+                        dummy.cssselect(expression)
+                        return value, mode
+                    except ImportError:
+                        pass
+            except ImportError:
+                raise RuntimeError("parser='lxml' requires lxml")
+        _css_elements(parse_document("<html></html>", parser), expression, parser)
     else:
-        import elementpath
-        from elementpath import XPath2Parser
-
-        try:
-            XPath2Parser().parse(value)
-        except Exception as exc:
-            raise UnsupportedSelector(str(exc)) from exc
+        if parser == "lxml":
+            try:
+                from lxml import html as lxml_html
+                lxml_html.document_fromstring("<html></html>").xpath(value)
+            except ImportError as exc:
+                raise RuntimeError("parser='lxml' requires lxml") from exc
+            except Exception as exc:
+                raise UnsupportedSelector(str(exc)) from exc
+        else:
+            from elementpath import XPath2Parser
+            try:
+                XPath2Parser().parse(value)
+            except Exception as exc:
+                raise UnsupportedSelector(str(exc)) from exc
     return value, mode
 
 
-def select_values(root, selector, syntax=None):
+def select_values(root, selector, syntax=None, parser="browser"):
     value, mode = _syntax_for(selector, syntax)
     if mode == "css":
-        return _css_values(root, value)
-    return _xpath_values(root, value)
+        return _css_values(root, value, parser)
+    return _xpath_values(root, value, parser)
 
 
-def extract_columns(root, selectors, *, strict=True, syntax=None):
+def extract_columns(root, selectors, *, strict=True, syntax=None, parser="browser"):
     columns = []
     for selector in selectors:
         try:
-            value, mode = validate_selector(selector, syntax)
-            columns.append(select_values(root, value, mode))
+            value, mode = validate_selector(selector, syntax, parser)
+            columns.append(select_values(root, value, mode, parser))
         except UnsupportedSelector:
             if strict:
                 raise
@@ -208,14 +272,19 @@ def extract_columns(root, selectors, *, strict=True, syntax=None):
     return columns
 
 
-
-def select_nodes(root, selector, syntax=None):
-    value, mode = validate_selector(selector, syntax)
+def select_nodes(root, selector, syntax=None, parser="browser"):
+    value, mode = validate_selector(selector, syntax, parser)
     if mode == "css":
         expression, pseudo, _ = _split_extension(value)
         if pseudo is not None:
             raise UnsupportedSelector("A container selector must select elements, not values")
-        return _css_elements(root, expression)
+        return _css_elements(root, expression, parser)
+    if parser == "lxml":
+        try:
+            results = root.xpath(value)
+        except Exception as exc:
+            raise UnsupportedSelector(str(exc)) from exc
+        return [result for result in results if _is_element(result)]
     import elementpath
     from elementpath import XPath2Parser
 
@@ -223,4 +292,4 @@ def select_nodes(root, selector, syntax=None):
         results = elementpath.select(root, value, parser=XPath2Parser)
     except Exception as exc:
         raise UnsupportedSelector(str(exc)) from exc
-    return [result for result in results if isinstance(result, ET.Element)]
+    return [result for result in results if _is_element(result)]
