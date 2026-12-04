@@ -491,7 +491,13 @@ class ValidationReport:
 
 
 def _is_empty(value):
-    return value is None or value == "" or value == [] or value == {}
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return value == ""
+    if isinstance(value, (list, tuple, dict, set)):
+        return len(value) == 0
+    return False
 
 
 @dataclass(frozen=True)
