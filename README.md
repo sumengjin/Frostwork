@@ -14,7 +14,7 @@ The upstream Scrapy project already owns the PyPI distribution named `frostwork`
 - Provide the `navigation()` result shape and behavior needed by the w3lib 2.6 integration path.
 - Provide a reusable extraction API with positional CSS/XPath columns, named Page fields, nested many/one groups, and schema checks.
 - Keep unsupported selector behavior explicit instead of silently returning misleading results.
-- Maintain a portable test suite that runs outside Android as well as in DroidPy's CI.
+- Maintain a portable test suite that runs outside Android as well as in DroidPy's CI, including real w3lib, Scrapy/Parsel, requests, httpx, and BeautifulSoup smoke tests.
 - Evolve the API and compatibility matrix independently from the DroidPy application.
 
 ## Current status
