@@ -264,6 +264,10 @@ def test_detect_encoding_explain_reports_network_default_and_local_utf8():
 
 
 def test_upstream_page_api_cardinality_groups_and_item_shapes():
+    html = """<html><body>
+    <section class="card"><h2>First</h2><a href="/one">One</a><p>alpha <b>bold</b> omega</p></section>
+    <section class="card"><h2>Second</h2><a href="/two">Two</a><p>beta</p></section>
+    </body></html>"""
     page = (
         Page()
         .field("title", "h2::text")
@@ -275,7 +279,7 @@ def test_upstream_page_api_cardinality_groups_and_item_shapes():
         })
         .one("first", "section.card", {"heading": "h2::text"})
     )
-    item = page.extract(HTML)
+    item = page.extract(html)
     assert item.value("title") == "First"
     assert item.get("title") == "First"
     assert item.get_all("title") == ["First"]
@@ -293,8 +297,12 @@ def test_upstream_page_api_cardinality_groups_and_item_shapes():
 def test_primitive_extract_grouped_and_schema_check():
     from frostwork import check, extract_grouped
 
+    html = """<html><body>
+    <section class="card"><h2>First</h2><a href="/one">One</a></section>
+    <section class="card"><h2>Second</h2><a href="/two">Two</a></section>
+    </body></html>"""
     flat, grouped = extract_grouped(
-        HTML,
+        html,
         ["h2::text"],
         [("section.card", {"heading": "h2::text", "link": "a::attr(href)"})],
     )
