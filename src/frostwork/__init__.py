@@ -11,7 +11,7 @@ from typing import NamedTuple
 from urllib.parse import urljoin
 import re
 
-__version__ = "0.2.3+android"
+__version__ = "0.2.4+android"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
@@ -107,22 +107,27 @@ def navigation(html, url, encoding=None, *, content_type=None,
         ancestor = node.parent
         ignored = False
         while ancestor is not None:
-            if ancestor.tag == "template" or (scripting and ancestor.tag == "noscript"):
+            if ancestor.tag == "template" or ancestor.tag == "script":
+                ignored = True
+                break
+            if ancestor.tag == "noscript" and (node.tag == "base" or scripting):
                 ignored = True
                 break
             ancestor = ancestor.parent
         if ignored:
             continue
 
-        if node.tag == "base" and not base_found:
-            href = node.attrs.get("href")
+        if node.tag == "base" and not base_found and "href" in node.attrs:
+            # The first base element with an href attribute freezes the
+            # document base, even when its value is empty or unusable.
+            href = node.attrs.get("href", "").strip()
             if href:
-                candidate = urljoin(url, href.strip())
+                candidate = urljoin(url, href)
                 if candidate and not candidate.lower().startswith(("data:", "javascript:")):
                     effective_base = candidate
-                    base_found = True
+            base_found = True
 
-        if meta_refresh and node.tag == "meta":
+        if meta_refresh and refresh_candidate is None and node.tag == "meta":
             if node.attrs.get("http-equiv", "").strip().lower() != "refresh":
                 continue
             match = _REFRESH.match(node.attrs.get("content", ""))
@@ -132,8 +137,7 @@ def navigation(html, url, encoding=None, *, content_type=None,
             target = match.group(2)
             if target is not None:
                 target = target.strip().strip(chr(34) + chr(39))
-            if refresh_candidate is None or delay <= refresh_candidate[0]:
-                refresh_candidate = (delay, target)
+            refresh_candidate = (delay, target)
 
     refresh = None
     if refresh_candidate is not None:
