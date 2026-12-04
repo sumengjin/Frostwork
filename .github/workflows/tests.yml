@@ -56,8 +56,48 @@ jobs:
       - run: python -m pip check
       - run: python -m pytest -q tests/test_scrapy_compat.py
 
+  droidpy-seed-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sumengjin/DroidPy-2.0
+          ref: main
+          path: droidpy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Confirm pip recognizes the seeded Frostwork alias
+        env:
+          PYTHONPATH: ${{ github.workspace }}/droidpy/app/src/main/assets/python
+        run: |
+          python -m pip install --dry-run --report /tmp/w3lib-report.json "w3lib==2.6.0"
+          python - <<'PY'
+          import json
+          report = json.load(open("/tmp/w3lib-report.json", encoding="utf-8"))
+          planned = {item["metadata"]["name"].lower() for item in report.get("install", [])}
+          assert "frostwork" not in planned, f"pip tried to replace the local Frostwork alias: {planned}"
+          PY
+      - name: Install and exercise w3lib against DroidPy's seeded Frostwork
+        env:
+          PYTHONPATH: ${{ github.workspace }}/droidpy/app/src/main/assets/python
+        run: |
+          python -m pip install --no-deps "w3lib==2.6.0"
+          python -m pip check
+          python - <<'PY'
+          from importlib.metadata import version
+          import frostwork
+          from w3lib.html import get_base_url, get_meta_refresh
+          html = '<base href="/shop/"><meta http-equiv="refresh" content="2;url=deal">'
+          assert version("frostwork") == "0.3.1+android"
+          assert frostwork.__version__ == "0.3.1+android"
+          assert get_base_url(html, "https://example.com/start") == "https://example.com/shop/"
+          assert get_meta_refresh(html, "https://example.com/start") == (2.0, "https://example.com/shop/deal")
+          PY
+
   package:
-    needs: [test, w3lib-compat, scrapy-compat]
+    needs: [test, w3lib-compat, scrapy-compat, droidpy-seed-compat]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
