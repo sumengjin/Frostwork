@@ -12,7 +12,8 @@
 
 - [x] Compare the exact w3lib 2.6 navigation and encoding call contract against its supported Frostwork surface.
 - [x] Add signature and return-shape tests for navigation edge cases.
-- [x] Add baseline regression cases for comments, void elements, and entity decoding.\n- [ ] Expand malformed HTML, nested elements, and script/style regression coverage.
+- [x] Add baseline regression cases for comments, void elements, and entity decoding.
+- [ ] Expand malformed HTML, nested elements, and script/style regression coverage.
 - [ ] Add CSS parser tests for whitespace, quoted attributes, escaping, and invalid syntax.
 - [ ] Add XPath tests for absolute vs relative paths, descendant axes, predicates, and empty results.
 - [ ] Define stable public exceptions and versioning rules.
@@ -30,7 +31,8 @@
 - [ ] Validate installation on DroidPy Android 11 and Android 13 devices.
 - [ ] Replace the duplicated APK-seeded source with a pinned package release.
 - [ ] Preserve a fallback path for offline installation.
-- [x] Verify the w3lib 2.6.0 encoding and navigation integration against the real package in CI.\n- [ ] Verify Parsel integration end-to-end, including its lxml dependency and selector backend.
+- [x] Verify the w3lib 2.6.0 encoding and navigation integration against the real package in CI.
+- [ ] Verify Parsel integration end-to-end, including its lxml dependency and selector backend.
 
 ## Non-goals for the Android baseline
 
