@@ -402,15 +402,20 @@ class Item:
         processed = {}
         states = {}
         issues = []
-        for name in self._fields:
+        for name, field in self._fields.items():
             raw = self._columns.get(name, [])
-            try:
-                value = self.value(name)
+            if not raw:
+                value = None if field["mode"] == "first" else [] if field["mode"] == "all" else ""
                 processed[name] = value
-                state = "no_match" if not raw else "matched_empty" if _is_empty(raw[0]) else "processed_empty" if _is_empty(value) else "filled"
-            except FieldProcessingError as exc:
-                state = "processing_failed"
-                issues.append(ValidationIssue(name, "processing_failed", str(exc)))
+                state = "no_match"
+            else:
+                try:
+                    value = self.value(name)
+                    processed[name] = value
+                    state = "matched_empty" if _is_empty(raw[0]) else "processed_empty" if _is_empty(value) else "filled"
+                except FieldProcessingError as exc:
+                    state = "processing_failed"
+                    issues.append(ValidationIssue(name, "processing_failed", str(exc)))
             states[name] = state
             if name in required and state != "processing_failed" and _is_empty(processed.get(name)):
                 issues.append(ValidationIssue(name, "required", f"required value is empty ({state})"))
