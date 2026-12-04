@@ -229,7 +229,7 @@ def test_valid_utf8_uses_network_domain_default_or_local_utf8():
 
     body = "東京 café".encode("utf-8")
     assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
-    assert autodetect_encoding(body, url="https://example.com/") == "Shift_JIS"
+    assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
     assert autodetect_encoding(body) == "UTF-8"
     assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
 
