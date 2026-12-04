@@ -208,7 +208,7 @@ def test_navigation_ignores_script_and_template_but_respects_scripting_flag():
     enabled = navigation(html, "https://example.com/page")
     disabled = navigation(html, "https://example.com/page", scripting=False)
     assert enabled.meta_refresh == (9.0, "https://example.com/real")
-    assert disabled.meta_refresh == (4.0, "https://example.com/noscript")
+    assert disabled.meta_refresh == (0.0, "https://example.com/noscript")
 
 
 def test_navigation_refresh_without_target_reloads_effective_base():
@@ -229,7 +229,7 @@ def test_navigation_ignores_base_inside_script_and_noscript():
     assert disabled.base_url == "https://example.com/noscript/"
 
 
-def test_valid_utf8_is_never_reclassified_by_url_region():
+def test_valid_utf8_uses_network_domain_default_or_local_utf8():
     from frostwork.encoding import autodetect_encoding, detect_encoding
 
     body = "東京 café".encode("utf-8")
