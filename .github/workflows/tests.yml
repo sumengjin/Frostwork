@@ -111,7 +111,7 @@ jobs:
           PY
 
   package:
-    needs: [test, w3lib-compat, scrapy-compat, droidpy-seed-compat]
+    needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
