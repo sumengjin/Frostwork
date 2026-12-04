@@ -29,3 +29,6 @@
 
 - Add pure-Python charset-normalizer fallback for common legacy encodings and expand WHATWG aliases for CP932, CP949, GB18030, ISO-2022-JP, and related codecs.
 - Expose upstream-compatible encoding decision source labels for URL defaults and autodetection.
+
+- Add html5lib + cssselect2 + elementpath pure-Python selector backend; expose positional extract/extract_grouped, Page many/one groups, and schema checks.
+- Expand Page/Item cardinality, grouping, and JSON APIs while preserving explicit strict selector handling.
