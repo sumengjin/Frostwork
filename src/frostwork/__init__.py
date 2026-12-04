@@ -579,11 +579,14 @@ def extract(
     Unsupported selectors raise before returning partial results; strict=False
     gives an empty column for unsupported selectors.
     """
-    from .engine import extract_columns
+    from .engine import extract_columns, validate_selector
 
     selectors = _normalise_queries(queries)
     if parser != "browser":
         raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+    if strict:
+        for selector in selectors:
+            validate_selector(selector, syntax)
     root = _parse_source(html, encoding, content_type, url)
     return extract_columns(root, selectors, strict=strict, syntax=syntax)
 
@@ -606,16 +609,26 @@ def extract_grouped(
     pairs. The return shape is (flat_columns, grouped), where grouped is
     [group][row][subfield][value].
     """
-    from .engine import extract_columns, select_nodes
+    from .engine import extract_columns, select_nodes, validate_selector
 
     if parser != "browser":
         raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
     selectors = _normalise_queries(queries)
+    group_specs = [
+        (container, list(subfields.items()) if hasattr(subfields, "items") else list(subfields))
+        for container, subfields in groups
+    ]
+    if strict:
+        for selector in selectors:
+            validate_selector(selector, syntax)
+        for container, pairs in group_specs:
+            validate_selector(container, syntax)
+            for _, selector in pairs:
+                validate_selector(selector, syntax)
     root = _parse_source(html, encoding, content_type, url)
     flat = extract_columns(root, selectors, strict=strict, syntax=syntax)
     grouped = []
-    for container_selector, subfields in groups:
-        pairs = list(subfields.items()) if hasattr(subfields, "items") else list(subfields)
+    for container_selector, pairs in group_specs:
         try:
             containers = select_nodes(root, container_selector, syntax)
         except UnsupportedSelector:
