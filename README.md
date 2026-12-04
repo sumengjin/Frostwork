@@ -19,7 +19,7 @@ The upstream Scrapy project already owns the PyPI distribution named `frostwork`
 
 ## Current status
 
-**Current version: 0.3.0+android — early compatibility implementation.**
+**Current version: 0.3.1+android — early compatibility implementation.**
 
 The CI suite tests Python 3.10–3.14 and runs integration checks against the real `w3lib 2.6.0` on Python 3.11–3.14.
 
@@ -79,8 +79,8 @@ DroidPy originally seeded this module into its embedded Termux Python user path 
 The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. The new CI tests real `w3lib==2.6.0` against a private local distribution alias. The build artifact contains both wheels; install them in this order inside DroidPy's isolated environment:
 
 ```bash
-python -m pip install droidpy_frostwork_compat-0.3.0+android-py3-none-any.whl
-python -m pip install --no-deps frostwork-0.3.0+android-py3-none-any.whl
+python -m pip install droidpy_frostwork_compat-0.3.1+android-py3-none-any.whl
+python -m pip install --no-deps frostwork-0.3.1+android-py3-none-any.whl
 python -m pip install --no-deps w3lib==2.6.0
 python -m pip check
 ```
