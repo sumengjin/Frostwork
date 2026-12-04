@@ -44,3 +44,18 @@ def test_scrapy_response_decodes_declared_legacy_charset():
     body = b'<html><head><meta charset="windows-1252"></head><body><p>caf\xe9</p></body></html>'
     response = HtmlResponse(url="https://example.com/", body=body)
     assert "café" in response.text
+
+
+
+def test_frostwork_optional_lxml_backend_works_with_termux_style_native_dependency():
+    from frostwork import Page, extract
+
+    html = """<html><body><section class="card"><h2>Catalog</h2>
+    <a href="/item">Open</a></section></body></html>"""
+    page = Page(parser="lxml").field("title", "h2::text").field_all(
+        "links", "a::attr(href)"
+    )
+    item = page.extract(html)
+    assert item.value("title") == "Catalog"
+    assert item.value("links") == ["/item"]
+    assert extract(html, ["//a/text()"], parser="lxml") == [["Open"]]
