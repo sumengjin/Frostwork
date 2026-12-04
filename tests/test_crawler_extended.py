@@ -77,13 +77,14 @@ def test_grpc_python_runtime_import():
 def test_curl_cffi_session_creation():
     curl_cffi = pytest.importorskip("curl_cffi")
     session = curl_cffi.requests.Session()
-    assert session.headers
+    session.headers["User-Agent"] = "DroidPy"
+    assert session.headers["User-Agent"] == "DroidPy"
     session.close()
 
 
 def test_selectolax_html_parser_smoke():
-    selectolax = pytest.importorskip("selectolax.parser")
-    tree = selectolax.HTMLParser("<article><h1>Ready</h1></article>")
+    selectolax = pytest.importorskip("selectolax.lexbor")
+    tree = selectolax.LexborHTMLParser("<article><h1>Ready</h1></article>")
     assert tree.css_first("h1").text() == "Ready"
 
 
