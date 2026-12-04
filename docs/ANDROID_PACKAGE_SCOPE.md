@@ -31,3 +31,7 @@ A green Frostwork test suite does not imply that all of these packages work. Eac
 The 80% target must use a fixed, versioned list of commonly requested packages. Count a package as compatible only when it installs from the configured Termux/PyPI sources, imports successfully, and passes its core smoke tests on the supported Android/Python matrix. A package that installs but cannot import or execute its main API does not count.
 
 Frostwork contributes the web-scraping and HTML extraction layer. DroidPy's runtime package manager remains responsible for Termux native packages, prebuilt ARM64 wheels, ABI/Python-version matching, and pure-Python alternatives for packages that otherwise require unsupported native builds.
+
+## Install order for w3lib 2.6.0
+
+Inside DroidPy's isolated environment, install the main `droidpy-frostwork-compat` wheel first (it installs the pure-Python dependencies), then install the local-only `frostwork` alias wheel with `--no-deps`, then install `w3lib==2.6.0` with `--no-deps`, and run `pip check`. This prevents pip from replacing the local alias with the upstream Rust/PyO3 distribution. Keep the three packages pinned together.
