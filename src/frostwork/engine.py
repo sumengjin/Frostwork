@@ -163,3 +163,21 @@ def extract_columns(root, selectors, *, strict=True, syntax=None):
                 raise
             columns.append([])
     return columns
+
+
+
+def select_nodes(root, selector, syntax=None):
+    value, mode = validate_selector(selector, syntax)
+    if mode == "css":
+        expression, pseudo, _ = _split_extension(value)
+        if pseudo is not None:
+            raise UnsupportedSelector("A container selector must select elements, not values")
+        return _css_elements(root, expression)
+    import elementpath
+    from elementpath import XPath1Parser
+
+    try:
+        results = elementpath.select(root, value, parser=XPath1Parser)
+    except Exception as exc:
+        raise UnsupportedSelector(str(exc)) from exc
+    return [result for result in results if isinstance(result, ET.Element)]
