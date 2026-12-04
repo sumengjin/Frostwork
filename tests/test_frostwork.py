@@ -6,7 +6,7 @@ from frostwork import Page, UnsupportedSelector, navigation
 
 
 def test_distribution_metadata():
-    assert version("droidpy-frostwork-compat") == "0.3.0+android"
+    assert version("droidpy-frostwork-compat") == "0.3.1+android"
 
 
 def test_navigation_base_and_refresh():
