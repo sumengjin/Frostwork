@@ -882,12 +882,21 @@ def check(queries=None, groups=None, *, syntax=None, parser="browser"):
     return page.check()
 
 
-from .encoding import detect_encoding, resolve_label
+from .encoding import (
+    autodetect_encoding,
+    bom_encoding,
+    codec_name,
+    declared_encoding,
+    decode,
+    detect_encoding,
+    resolve_label,
+)
 
 
 __all__ = [
     "Page", "Item", "UnsupportedSelector", "Navigation", "MetaRefresh",
     "navigation", "extract", "extract_grouped", "check", "FieldReport", "SchemaReport",
     "ValidationIssue", "ValidationReport", "FieldProcessingError", "ItemValidationError",
-    "detect_encoding", "resolve_label", "__version__",
+    "autodetect_encoding", "bom_encoding", "codec_name", "declared_encoding",
+    "decode", "detect_encoding", "resolve_label", "__version__",
 ]
