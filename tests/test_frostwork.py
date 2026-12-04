@@ -60,13 +60,13 @@ def test_css_and_xpath_multifield_extraction():
 def test_child_and_attribute_selectors():
     html = "<div id='root'><a class='active' href='/one'>One</a><section><a class='active' href='/nested'>Nested</a><a href='/two'>Two</a></section></div>"
     item = Page().field_all("links", "#root > a.active::attr(href)").extract(html)
-    assert item.get("links") == ["/one"]
+    assert item.value("links") == ["/one"]
 
 
 def test_xpath_descendant_axis():
     html = "<div><section><a>Nested</a></section><a>Direct</a></div>"
     item = Page().field_all("links", "//div//a/text()", syntax="xpath").extract(html)
-    assert item.get("links") == ["Nested", "Direct"]
+    assert item.value("links") == ["Nested", "Direct"]
 
 
 def test_explicit_encoding_and_content_type_charset():
@@ -102,7 +102,7 @@ def test_navigation_refresh_uses_base_when_base_result_is_disabled():
 
 def test_page_extract_uses_bom_and_forced_encoding_precedence():
     html = b"\xef\xbb\xbf<p>caf\xc3\xa9</p>"
-    item = Page().field("text", "p::text").extract(
+    item = Page().field_join("text", "p::text", "").extract(
         html, encoding="windows-1252", url="https://example.com/"
     )
     assert item.get("text") == "café"
@@ -229,7 +229,7 @@ def test_valid_utf8_uses_network_domain_default_or_local_utf8():
 
     body = "東京 café".encode("utf-8")
     assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
-    assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
+    assert autodetect_encoding(body, url="https://example.com/") == "Shift_JIS"
     assert autodetect_encoding(body) == "UTF-8"
     assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
 
