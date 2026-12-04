@@ -110,7 +110,7 @@ def navigation(html, url, encoding=None, *, content_type=None,
             if ancestor.tag == "template" or ancestor.tag == "script":
                 ignored = True
                 break
-            if ancestor.tag == "noscript" and (node.tag == "base" or scripting):
+            if ancestor.tag == "noscript" and scripting:
                 ignored = True
                 break
             ancestor = ancestor.parent
@@ -137,7 +137,8 @@ def navigation(html, url, encoding=None, *, content_type=None,
             target = match.group(2)
             if target is not None:
                 target = target.strip().strip(chr(34) + chr(39))
-            refresh_candidate = (delay, target)
+            if refresh_candidate is None or delay <= refresh_candidate[0]:
+                refresh_candidate = (delay, target)
 
     refresh = None
     if refresh_candidate is not None:
