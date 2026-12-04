@@ -17,10 +17,10 @@
 
 ## 0.2.4+android — browser navigation and encoding corrections
 
-- Prefer valid UTF-8 regardless of the document URL; use conservative regional fallback only for invalid UTF-8.
-- Follow the first applicable meta refresh instead of choosing the shortest delay.
+- Match upstream Frostwork's URL/TLD defaults for valid UTF-8 network documents; local or URL-less documents use UTF-8.
+- Preserve upstream Frostwork's shortest-delay meta-refresh behavior, with later declarations winning ties.
 - Respect the first base element with an href attribute, including an empty href.
-- Ignore script/template content and apply the scripting flag to noscript refresh content.
+- Ignore script/template content and apply the scripting flag to noscript content, including base URL discovery.
 - Add regression tests for navigation ordering, ignored elements, refresh reloads, and encoding fallback.
 
 - Add CI integration coverage against the actual w3lib 2.6.0 package and a local-only dependency alias for DroidPy.
