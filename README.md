@@ -30,7 +30,7 @@ Implemented today:
 - `extract()` and `extract_grouped()` with ordered result columns.
 - `Page.field()`, `Page.field_all()`, `Page.field_join()`, `Page.many()`, and `Page.one()`.
 - `Page.check()` and `check()` for selector schema audits.
-- `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
+- `Item.get()`, `Item.value()`, `Item.get_all()`, `Item.to_dict()`, `Item.to_json()`, `Item.empty_fields()`, and `Item.validate()`.
 - CSS selectors through `cssselect2`, including common structural pseudo-classes and attribute operators; `::text` and `::attr(name)` extensions.
 - XPath expressions through `elementpath`'s XPath 2.0 parser, with a pure-Python HTML5 tree built by `html5lib`.
 - A deliberately limited XPath subset for child/descendant paths, simple attribute predicates, terminal `/text()`, and `/@attribute`.
