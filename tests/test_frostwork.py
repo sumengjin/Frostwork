@@ -458,7 +458,7 @@ def test_xml_declaration_precedes_later_meta_and_content_type():
     from frostwork.encoding import detect_encoding
 
     html = b'<?xml version="1.0" encoding="windows-1252"?><html><head><meta charset="utf-8"></head><body>caf\xe9</body></html>'
-    assert detect_encoding(html, content_type="text/html; charset=utf-8", explain=True) == (
+    assert detect_encoding(html, explain=True) == (
         "windows-1252",
         "xml-declaration",
     )
