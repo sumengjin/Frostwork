@@ -143,9 +143,14 @@ class _MetaScanner(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.result = None
+        self._ignored_depth = 0
 
     def handle_starttag(self, tag, attrs):
-        if self.result is not None or tag.lower() != "meta":
+        tag = tag.lower()
+        if tag in ("template", "noscript"):
+            self._ignored_depth += 1
+            return
+        if self.result is not None or self._ignored_depth or tag != "meta":
             return
         values = {}
         for key, value in attrs:
@@ -156,6 +161,30 @@ class _MetaScanner(HTMLParser):
         elif values.get("http-equiv", "").strip().lower() == "content-type":
             self.result = _charset(values.get("content", ""))
 
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+        self.handle_starttag(tag, attrs)
+        if tag in ("template", "noscript") and self._ignored_depth:
+            self._ignored_depth -= 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() in ("template", "noscript") and self._ignored_depth:
+            self._ignored_depth -= 1
+
+
+def _prescan_bytes(raw: bytes) -> bytes:
+    """First 1024 bytes unconditionally, then only the remaining head."""
+    lower = raw.lower()
+    head_end = lower.find(b"</head>")
+    body_start = lower.find(b"<body")
+    if head_end >= 0:
+        head_limit = head_end + len(b"</head>")
+    elif body_start >= 0:
+        head_limit = body_start
+    else:
+        head_limit = len(raw)
+    return raw[:min(len(raw), max(1024, head_limit))]
+
 
 def declared_encoding(body) -> Optional[str]:
     raw = bytes(body)
@@ -163,14 +192,15 @@ def declared_encoding(body) -> Optional[str]:
     if bom is not None:
         label, length = bom
         if label == "UTF-8":
-            text = raw[length:1024].decode("latin-1")
+            text = raw[length:].decode("latin-1")
         else:
             codec = "utf-16-le" if label == "UTF-16LE" else "utf-16-be"
-            text = raw[length:2048].decode(codec, "ignore")
+            text = raw[length:].decode(codec, "ignore")
     else:
-        text = raw[:1024].decode("latin-1")
+        text = raw.decode("latin-1")
 
-    xml = re.match(r"\s*<\?xml\s+[^>]*encoding\s*=\s*['\"]([^'\"]+)['\"]", text, re.I)
+    # XML declarations are recognized only at byte offset zero.
+    xml = re.match(r"""^<\?xml\s+[^>]*encoding\s*=\s*['"]([^'"]+)['"]""", text, re.I)
     if xml:
         name = resolve_label(xml.group(1))
         if name:
@@ -178,7 +208,7 @@ def declared_encoding(body) -> Optional[str]:
 
     scanner = _MetaScanner()
     try:
-        scanner.feed(text)
+        scanner.feed(_prescan_bytes(raw).decode("latin-1"))
         scanner.close()
     except Exception:
         pass
@@ -188,21 +218,6 @@ def declared_encoding(body) -> Optional[str]:
     if name == "x-user-defined":
         return "windows-1252"
     return name
-
-
-def decode(body, label: str) -> str:
-    name = resolve_label(label)
-    if name is None:
-        raise LookupError(f"unknown encoding: {label}")
-    raw = bytes(body)
-    if name == "replacement":
-        return "" if not raw else "\ufffd"
-    if name == "x-user-defined":
-        return "".join(chr(byte) if byte < 128 else chr(0xF780 + byte - 128) for byte in raw)
-    codec = _CODECS.get(name)
-    if codec is None:
-        raise LookupError(f"unsupported encoding: {name}")
-    return raw.decode(codec, "replace")
 
 
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
