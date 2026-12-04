@@ -381,7 +381,12 @@ class Item:
         else:
             value = values[0] if values else None
         mapper = field["map"]
-        return mapper(value) if mapper is not None else value
+        if mapper is not None:
+            try:
+                return mapper(value)
+            except Exception as exc:
+                raise FieldProcessingError(name, field["selector"], exc) from exc
+        return value
 
     def empty_fields(self):
         empty = [name for name, values in self._columns.items() if not values]
@@ -389,6 +394,45 @@ class Item:
             if not value:
                 empty.append(name)
         return empty
+
+    def validate(self, *, required=(), counts=None, group_required=None):
+        required = set(required)
+        counts = counts or {}
+        group_required = group_required or {}
+        processed = {}
+        states = {}
+        issues = []
+        for name in self._fields:
+            raw = self._columns.get(name, [])
+            try:
+                value = self.value(name)
+                processed[name] = value
+                state = "no_match" if not raw else "matched_empty" if _is_empty(raw[0]) else "processed_empty" if _is_empty(value) else "filled"
+            except FieldProcessingError as exc:
+                state = "processing_failed"
+                issues.append(ValidationIssue(name, "processing_failed", str(exc)))
+            states[name] = state
+            if name in required and (state == "no_match" or state == "processed_empty"):
+                issues.append(ValidationIssue(name, "required", f"required value is empty ({state})"))
+            if name in counts:
+                low, high = counts[name]
+                if len(raw) < low or (high is not None and len(raw) > high):
+                    issues.append(ValidationIssue(name, "count", f"matched {len(raw)}; expected {low}..{high if high is not None else 'unbounded'}"))
+        for name, rows_value in self._groups.items():
+            rows = rows_value if isinstance(rows_value, list) else [rows_value] if rows_value is not None else []
+            states[name] = "no_match" if not rows else "filled"
+            if name in required and not rows:
+                issues.append(ValidationIssue(name, "required", "required group has no rows"))
+            if name in counts:
+                low, high = counts[name]
+                if len(rows) < low or (high is not None and len(rows) > high):
+                    issues.append(ValidationIssue(name, "count", f"matched {len(rows)} rows; expected {low}..{high if high is not None else 'unbounded'}"))
+            for row_index, row in enumerate(rows):
+                for subfield in group_required.get(name, ()):
+                    if _is_empty(row.get(subfield)):
+                        issues.append(ValidationIssue(f"{name}[{row_index}].{subfield}", "required", "required group value is empty"))
+            processed[name] = rows_value
+        return ValidationReport(processed, states, issues)
 
     def to_dict(self):
         result = {name: self.value(name) for name in self._fields}
@@ -410,6 +454,47 @@ class Item:
 
 
 @dataclass(frozen=True)
+class ValidationIssue:
+    field: str
+    code: str
+    message: str
+
+
+class FieldProcessingError(ValueError):
+    def __init__(self, field, selector, cause=None):
+        self.field = field
+        self.selector = selector
+        detail = f": {type(cause).__name__}: {cause}" if cause is not None else ""
+        super().__init__(f"Frostwork transform failed for field {field!r}, selector {selector!r}{detail}")
+
+
+class ItemValidationError(ValueError):
+    def __init__(self, report):
+        self.report = report
+        super().__init__("Frostwork item validation failed: " + "; ".join(issue.message for issue in report.issues))
+
+
+@dataclass
+class ValidationReport:
+    item: dict
+    states: dict
+    issues: list
+
+    @property
+    def ok(self):
+        return not self.issues
+
+    def raise_for_status(self):
+        if not self.ok:
+            raise ItemValidationError(self)
+        return self
+
+
+def _is_empty(value):
+    return value is None or value == "" or value == [] or value == {}
+
+
+@dataclass(frozen=True)
 class FieldReport:
     name: str
     selector: str
@@ -424,7 +509,12 @@ class SchemaReport:
 
     @property
     def unsupported(self):
-        return [field for field in self.fields if not field.supported]
+        result = [field for field in self.fields if not field.supported]
+        for _, container, subfields in self.groups:
+            if not container.supported:
+                result.append(container)
+            result.extend(field for field in subfields if not field.supported)
+        return result
 
     @property
     def ok(self):
@@ -756,5 +846,6 @@ from .encoding import detect_encoding, resolve_label
 __all__ = [
     "Page", "Item", "UnsupportedSelector", "Navigation", "MetaRefresh",
     "navigation", "extract", "extract_grouped", "check", "FieldReport", "SchemaReport",
+    "ValidationIssue", "ValidationReport", "FieldProcessingError", "ItemValidationError",
     "detect_encoding", "resolve_label", "__version__",
 ]
