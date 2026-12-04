@@ -388,3 +388,24 @@ def test_group_container_unsupported_is_empty_only_in_non_strict_mode():
     item = page.extract("<main><h2>ignored</h2></main>")
     assert item.value("rows") == []
     assert item.empty_fields() == ["rows"]
+
+
+
+def test_encoding_prescan_continues_through_long_head_but_not_late_body():
+    from frostwork.encoding import declared_encoding
+
+    long_head = b"<html><head><!--" + b"x" * 1100 + b'--><meta charset="gbk"></head><body></body></html>'
+    late_body = b"<html><head></head><body>" + b"x" * 1100 + b'<meta charset="gbk"></body></html>'
+    early_body = b"<html><head></head><body>" + b"x" * 400 + b'<meta charset="gbk"></body></html>'
+    assert declared_encoding(long_head) == "GBK"
+    assert declared_encoding(late_body) is None
+    assert declared_encoding(early_body) == "GBK"
+
+
+def test_encoding_prescan_ignores_template_noscript_and_xml_leading_space():
+    from frostwork.encoding import declared_encoding
+
+    hidden = b'<template><meta charset="gbk"></template><noscript><meta charset="shift_jis"></noscript>'
+    assert declared_encoding(hidden) is None
+    assert declared_encoding(b'  <?xml version="1.0" encoding="gbk"?>') is None
+    assert declared_encoding(b'<?xml version="1.0" encoding="gbk"?>') == "GBK"
