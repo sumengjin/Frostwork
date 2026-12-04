@@ -127,7 +127,7 @@ def navigation(html, url, encoding=None, *, content_type=None,
                     effective_base = candidate
             base_found = True
 
-        if meta_refresh and refresh_candidate is None and node.tag == "meta":
+        if meta_refresh and node.tag == "meta":
             if node.attrs.get("http-equiv", "").strip().lower() != "refresh":
                 continue
             match = _REFRESH.match(node.attrs.get("content", ""))
