@@ -26,3 +26,6 @@
 - Add CI integration coverage against the actual w3lib 2.6.0 package and a local-only dependency alias for DroidPy.
 
 - Correct the private alias wheel builder to use an isolated build project, avoiding the public project's distribution metadata.
+
+- Add pure-Python charset-normalizer fallback for common legacy encodings and expand WHATWG aliases for CP932, CP949, GB18030, ISO-2022-JP, and related codecs.
+- Expose upstream-compatible encoding decision source labels for URL defaults and autodetection.
