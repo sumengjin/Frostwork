@@ -71,7 +71,7 @@ def test_xpath_descendant_axis():
 
 def test_explicit_encoding_and_content_type_charset():
     html = "café".encode("latin-1")
-    item = Page().field("text", "p::text").extract(
+    item = Page().field_join("text", "p::text", "").extract(
         b"<p>" + html + b"</p>", content_type="text/html; charset=latin-1"
     )
     assert item.get("text") == "café"
@@ -260,3 +260,56 @@ def test_detect_encoding_explain_reports_network_default_and_local_utf8():
         "default",
     )
     assert detect_encoding(body, explain=True) == ("UTF-8", "utf8")
+
+
+
+def test_upstream_page_api_cardinality_groups_and_item_shapes():
+    page = (
+        Page()
+        .field("title", "h2::text")
+        .field_all("links", "a::attr(href)")
+        .field_join("copy", "p::text", " ")
+        .many("cards", "section.card", {
+            "title": "h2::text",
+            "links": ("a::attr(href)", "all"),
+        })
+        .one("first", "section.card", {"heading": "h2::text"})
+    )
+    item = page.extract(HTML)
+    assert item.value("title") == "First"
+    assert item.get("title") == "First"
+    assert item.get_all("title") == ["First"]
+    assert item.value("links") == ["/one", "/two"]
+    assert item.value("cards") == [
+        {"title": "First", "links": ["/one"]},
+        {"title": "Second", "links": ["/two"]},
+    ]
+    assert item.value("first") == {"heading": "First"}
+    assert item.to_dict()["first"] == {"heading": "First"}
+    assert "missing" not in item.empty_fields()
+    assert item.to_json().startswith("{")
+
+
+def test_primitive_extract_grouped_and_schema_check():
+    from frostwork import check, extract_grouped
+
+    flat, grouped = extract_grouped(
+        HTML,
+        ["h2::text"],
+        [("section.card", {"heading": "h2::text", "link": "a::attr(href)"})],
+    )
+    assert flat == [["First", "Second"]]
+    assert grouped == [[
+        [["First"], ["/one"]],
+        [["Second"], ["/two"]],
+    ]]
+    assert check({"heading": "h2::text"}).ok
+    assert not check({"bad": "a:hover:not("}).ok
+
+
+def test_page_rejects_duplicate_field_names_and_unsupported_parser_mode():
+    page = Page().field("name", "h2::text")
+    with pytest.raises(ValueError):
+        page.field("name", "p::text")
+    with pytest.raises(ValueError):
+        Page(parser="lxml")
