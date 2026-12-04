@@ -22,3 +22,5 @@
 - Respect the first base element with an href attribute, including an empty href.
 - Ignore script/template content and apply the scripting flag to noscript refresh content.
 - Add regression tests for navigation ordering, ignored elements, refresh reloads, and encoding fallback.
+
+- Add CI integration coverage against the actual w3lib 2.6.0 package and a local-only dependency alias for DroidPy.
