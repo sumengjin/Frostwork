@@ -321,3 +321,70 @@ def test_page_rejects_duplicate_field_names_and_unsupported_parser_mode():
         page.field("name", "p::text")
     with pytest.raises(ValueError):
         Page(parser="lxml")
+
+
+
+def test_item_validation_required_counts_and_group_subfields():
+    page = (
+        Page()
+        .field("title", "h1::text")
+        .field_all("images", "img::attr(src)")
+        .many("offers", ".offer", {
+            "price": ".price::text",
+            "name": "h2::text",
+        })
+    )
+    html = """
+    <h1>Catalog</h1><img src="/a.png"><img src="/b.png">
+    <div class="offer"><h2>Basic</h2><span class="price">$5</span></div>
+    <div class="offer"><h2>Missing price</h2></div>
+    """
+    item = page.extract(html)
+    report = item.validate(
+        required=["title", "images"],
+        counts={"images": (1, 3), "offers": (1, 4)},
+        group_required={"offers": ["price"]},
+    )
+    assert not report.ok
+    assert any(issue.field == "offers[1].price" for issue in report.issues)
+    assert item.empty_fields() == []
+
+
+def test_item_validation_reports_missing_required_and_transform_failures():
+    from frostwork import FieldProcessingError, ItemValidationError
+
+    page = Page().field("title", "h1::text", map=lambda value: 1 / 0)
+    item = page.extract("<main></main>")
+    report = item.validate(required=["title"])
+    assert not report.ok
+    assert report.states["title"] == "no_match"
+    with pytest.raises(FieldProcessingError):
+        item.value("title")
+    with pytest.raises(ItemValidationError):
+        report.raise_for_status()
+
+
+def test_page_extract_response_and_navigation_combined_api():
+    from types import SimpleNamespace
+
+    page = Page().field("title", "h1::text")
+    response = SimpleNamespace(
+        body=b"<h1>Response</h1>",
+        headers={"Content-Type": b"text/html; charset=utf-8"},
+        url="https://example.com/page",
+        _encoding=None,
+    )
+    assert page.extract_response(response).value("title") == "Response"
+    item, nav = page.extract_with_navigation(
+        '<base href="/shop/"><h1>Combined</h1>',
+        "https://example.com/page",
+    )
+    assert item.value("title") == "Combined"
+    assert nav.base_url == "https://example.com/shop/"
+
+
+def test_group_container_unsupported_is_empty_only_in_non_strict_mode():
+    page = Page(strict=False).many("rows", "div:unsupported", {"title": "h2::text"})
+    item = page.extract("<main><h2>ignored</h2></main>")
+    assert item.value("rows") == []
+    assert item.empty_fields() == ["rows"]
