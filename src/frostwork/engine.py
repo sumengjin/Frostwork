@@ -103,14 +103,52 @@ def _xpath_values(root, selector: str):
     expression = selector.strip()
     if not expression.startswith(("/", "./", "../", "normalize-space(")):
         raise UnsupportedSelector("XPath must be an absolute or explicit relative path")
+
+    def evaluate(path):
+        return elementpath.select(root, path, parser=XPath2Parser)
+
+    def document_order(nodes):
+        positions = {id(node): index for index, node in enumerate(root.iter())}
+        return sorted(nodes, key=lambda node: positions.get(id(node), 1 << 60))
+
     try:
-        results = elementpath.select(root, expression, parser=XPath2Parser)
+        # XPath engines may yield reverse-axis intermediate results first. Text
+        # and attribute node sets have no parent pointer in ElementPath's public
+        # result, so resolve their owner elements and restore document order.
+        if expression.endswith("/text()"):
+            parent_path = expression[:-7]
+            owners = [node for node in evaluate(parent_path) if isinstance(node, ET.Element)]
+            values = []
+            for owner in document_order(owners):
+                if owner.text:
+                    values.append(owner.text)
+                for child in owner:
+                    if child.tail:
+                        values.append(child.tail)
+            return values
+
+        attr = re.search(r"/@([A-Za-z_][\\w:.-]*)$", expression)
+        if attr:
+            parent_path, name = expression[:attr.start()], attr.group(1)
+            if parent_path == "//":
+                parent_path = "//*"
+            owners = [node for node in evaluate(parent_path) if isinstance(node, ET.Element)]
+            return [
+                node.attrib[name]
+                for node in document_order(owners)
+                if name in node.attrib
+            ]
+
+        results = evaluate(expression)
     except Exception as exc:
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
         raise UnsupportedSelector(str(exc)) from exc
+
     if isinstance(results, (str, bytes)) or not hasattr(results, "__iter__"):
         results = [results]
+    if results and all(isinstance(result, ET.Element) for result in results):
+        results = document_order(results)
     values = []
     for result in results:
         if isinstance(result, ET.Element):
