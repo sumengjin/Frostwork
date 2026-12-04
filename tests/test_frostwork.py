@@ -175,7 +175,7 @@ def test_html_parser_handles_comments_void_elements_and_entities():
         .field("image", "img::attr(src)")
         .extract(html)
     )
-    assert item.get("text") == "Tom & Jerry café"
+    assert item.value("text") == "Tom & Jerry café"
     assert item.get("image") == "/cover.png"
 
 
