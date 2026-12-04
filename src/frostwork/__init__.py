@@ -750,8 +750,11 @@ def check(queries=None, groups=None, *, syntax=None, parser="browser"):
     return page.check()
 
 
+from .encoding import detect_encoding, resolve_label
+
+
 __all__ = [
     "Page", "Item", "UnsupportedSelector", "Navigation", "MetaRefresh",
     "navigation", "extract", "extract_grouped", "check", "FieldReport", "SchemaReport",
-    "__version__",
+    "detect_encoding", "resolve_label", "__version__",
 ]
