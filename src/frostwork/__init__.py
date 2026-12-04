@@ -7,6 +7,7 @@ It does not claim streaming-parser performance or full selector parity.
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import json
 from typing import NamedTuple
 from urllib.parse import urljoin
 import re
@@ -341,77 +342,415 @@ def _query(root, selector, syntax="css"):
 
 
 class Item:
-    def __init__(self, values, raw):
-        self._values, self._raw = values, raw
+    """Values extracted for one page, with raw matches and cardinality-shaped values."""
+
+    def __init__(self, fields, columns, groups=None):
+        self._fields = fields
+        self._columns = columns
+        self._groups = groups or {}
 
     def get(self, name, default=None):
-        return self._values.get(name, default)
-
-    def value(self, name, default=None):
-        return self.get(name, default)
+        if name in self._groups:
+            value = self._groups[name]
+            return value[0] if isinstance(value, list) and value else value if not isinstance(value, list) else default
+        values = self._columns.get(name, [])
+        return values[0] if values else default
 
     def get_all(self, name):
-        return self._raw.get(name, [])
+        if name in self._groups:
+            value = self._groups[name]
+            return list(value) if isinstance(value, list) else [value] if value is not None else []
+        field = self._fields.get(name)
+        if field is None:
+            return []
+        values = self._columns.get(name, [])
+        return values[:1] if field["mode"] == "first" else list(values)
+
+    def value(self, name, default=None):
+        if name in self._groups:
+            return self._groups[name]
+        field = self._fields.get(name)
+        if field is None:
+            return default
+        values = self._columns.get(name, [])
+        if field["mode"] == "all":
+            value = list(values)
+        elif field["mode"] == "join":
+            value = field["separator"].join(values)
+        else:
+            value = values[0] if values else None
+        mapper = field["map"]
+        return mapper(value) if mapper is not None else value
+
+    def empty_fields(self):
+        empty = [name for name, values in self._columns.items() if not values]
+        for name, value in self._groups.items():
+            if not value:
+                empty.append(name)
+        return empty
 
     def to_dict(self):
-        return dict(self._values)
+        result = {name: self.value(name) for name in self._fields}
+        result.update(self._groups)
+        return result
+
+    def to_json(self, **kwargs):
+        kwargs.setdefault("ensure_ascii", False)
+        return json.dumps(self.to_dict(), **kwargs)
+
+    def __iter__(self):
+        return iter(self.to_dict().items())
+
+    def __len__(self):
+        return len(self._fields) + len(self._groups)
+
+    def __repr__(self):
+        return f"Item({self.to_dict()!r})"
+
+
+@dataclass(frozen=True)
+class FieldReport:
+    name: str
+    selector: str
+    supported: bool
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class SchemaReport:
+    fields: list
+    groups: list
+
+    @property
+    def unsupported(self):
+        return [field for field in self.fields if not field.supported]
+
+    @property
+    def ok(self):
+        return not self.unsupported and all(
+            group[1].supported and all(field.supported for field in group[2])
+            for group in self.groups
+        )
+
+    def raise_for_status(self):
+        if not self.ok:
+            details = [
+                f"{field.name}: {field.selector} ({field.reason})"
+                for field in self.unsupported
+            ]
+            for name, container, subfields in self.groups:
+                if not container.supported:
+                    details.append(f"{name} container: {container.selector} ({container.reason})")
+                details.extend(
+                    f"{field.name}: {field.selector} ({field.reason})"
+                    for field in subfields if not field.supported
+                )
+            raise UnsupportedSelector("Unsupported Frostwork schema: " + "; ".join(details))
+        return self
+
+
+def _normalise_queries(queries):
+    from collections.abc import Mapping
+
+    if isinstance(queries, (str, bytes)):
+        raise TypeError("queries must be an iterable of selector strings, not a single string")
+    if isinstance(queries, Mapping):
+        raise TypeError("queries must be positional selectors; use Page for {name: selector} schemas")
+    return list(queries)
+
+
+def _parse_source(html, encoding=None, content_type=None, url=None):
+    from .engine import parse_document
+
+    return parse_document(_decode(html, encoding, content_type, url))
+
+
+def extract(
+    html,
+    queries,
+    encoding=None,
+    *,
+    content_type=None,
+    url=None,
+    strict=True,
+    syntax=None,
+    parser="browser",
+):
+    """Extract one result column per CSS/XPath selector in query order.
+
+    The default backend is pure-Python html5lib + cssselect2 + elementpath.
+    Unsupported selectors raise before returning partial results; strict=False
+    gives an empty column for unsupported selectors.
+    """
+    from .engine import extract_columns
+
+    selectors = _normalise_queries(queries)
+    if parser != "browser":
+        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+    root = _parse_source(html, encoding, content_type, url)
+    return extract_columns(root, selectors, strict=strict, syntax=syntax)
+
+
+def extract_grouped(
+    html,
+    queries,
+    groups,
+    encoding=None,
+    *,
+    content_type=None,
+    url=None,
+    strict=True,
+    syntax=None,
+    parser="browser",
+):
+    """Extract flat columns and repeated container-scoped subfield columns.
+
+    groups is an iterable of (container_selector, {subfield_name: selector})
+    pairs. The return shape is (flat_columns, grouped), where grouped is
+    [group][row][subfield][value].
+    """
+    from .engine import extract_columns, select_nodes
+
+    if parser != "browser":
+        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+    selectors = _normalise_queries(queries)
+    root = _parse_source(html, encoding, content_type, url)
+    flat = extract_columns(root, selectors, strict=strict, syntax=syntax)
+    grouped = []
+    for container_selector, subfields in groups:
+        pairs = list(subfields.items()) if hasattr(subfields, "items") else list(subfields)
+        containers = select_nodes(root, container_selector, syntax)
+        rows = []
+        for container in containers:
+            columns = extract_columns(
+                container,
+                [selector for _, selector in pairs],
+                strict=strict,
+                syntax=syntax,
+            )
+            rows.append(columns)
+        grouped.append(rows)
+    return flat, grouped
 
 
 class Page:
-    """Small declarative extractor supporting common CSS and XPath selectors."""
-    def __init__(self):
-        self._fields = []
+    """Reusable declarative schema for extracting named fields and nested groups."""
 
-    def field(self, name, selector, *, syntax="css", map=None):
-        self._fields.append((name, selector, syntax, "one", None, map))
+    def __init__(self, *, strict=True, parser="browser"):
+        if parser != "browser":
+            raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+        self._strict = strict
+        self._parser = parser
+        self._fields = {}
+        self._groups = {}
+
+    @property
+    def parser(self):
+        return self._parser
+
+    @property
+    def field_names(self):
+        return [*self._fields, *self._groups]
+
+    def _add_field(self, name, selector, mode, separator=None, mapper=None, syntax=None):
+        if name in self._fields or name in self._groups:
+            raise ValueError(f"duplicate Page field/group name: {name!r}")
+        self._fields[name] = {
+            "selector": selector,
+            "mode": mode,
+            "separator": separator,
+            "map": mapper,
+            "syntax": syntax,
+        }
         return self
 
-    def field_all(self, name, selector, *, syntax="css", map=None):
-        self._fields.append((name, selector, syntax, "all", None, map))
-        return self
+    def field(self, name, selector, *, map=None, syntax=None):
+        return self._add_field(name, selector, "first", mapper=map, syntax=syntax)
 
-    def field_join(self, name, selector, separator=" ", *, syntax="css", map=None):
-        self._fields.append((name, selector, syntax, "join", separator, map))
-        return self
+    def field_all(self, name, selector, *, map=None, syntax=None):
+        return self._add_field(name, selector, "all", mapper=map, syntax=syntax)
 
-    def extract(self, html, encoding=None, *, content_type=None, url=None, strict=True):
-        """Extract all configured fields.
+    def field_join(self, name, selector, separator="", *, map=None, syntax=None):
+        return self._add_field(name, selector, "join", separator, map, syntax)
 
-        When strict is false, unsupported selectors produce an empty value for
-        that field instead of aborting extraction. Other errors still propagate.
-        """
-        source = _decode(html, encoding, content_type, url)
-        parser = _TreeParser()
-        parser.feed(source)
-        parser.close()
-        values, raw = {}, {}
-        for name, selector, syntax, mode, separator, mapper in self._fields:
-            try:
-                found = _query(parser.root, selector, syntax)
-            except UnsupportedSelector:
-                if strict:
-                    raise
-                found = []
-            raw[name] = list(found)
-            if mode == "all":
-                value = list(found)
-            elif mode == "join":
-                value = separator.join(found)
+    def _add_group(self, name, container, subfields, one, syntax=None):
+        if name in self._fields or name in self._groups:
+            raise ValueError(f"duplicate Page field/group name: {name!r}")
+        parsed = {}
+        for subname, spec in subfields.items():
+            if isinstance(spec, tuple):
+                selector = spec[0]
+                mode = spec[1] if len(spec) > 1 else "first"
+                separator = spec[2] if len(spec) > 2 else ""
             else:
-                value = found[0] if found else None
-            values[name] = mapper(value) if mapper else value
-        return Item(values, raw)
+                selector, mode, separator = spec, "first", ""
+            if mode not in ("first", "all", "join"):
+                raise ValueError(f"unsupported subfield cardinality: {mode!r}")
+            parsed[subname] = {
+                "selector": selector,
+                "mode": mode,
+                "separator": separator,
+                "map": None,
+                "syntax": syntax,
+            }
+        self._groups[name] = {
+            "container": container,
+            "subfields": parsed,
+            "one": one,
+            "syntax": syntax,
+        }
+        return self
+
+    def many(self, name, container, subfields, *, syntax=None):
+        return self._add_group(name, container, subfields, False, syntax)
+
+    def one(self, name, container, subfields, *, syntax=None):
+        return self._add_group(name, container, subfields, True, syntax)
+
+    def check(self):
+        from .engine import validate_selector
+
+        fields = []
+        for name, field in self._fields.items():
+            try:
+                validate_selector(field["selector"], field["syntax"])
+                fields.append(FieldReport(name, field["selector"], True))
+            except UnsupportedSelector as exc:
+                fields.append(FieldReport(name, field["selector"], False, str(exc)))
+        groups = []
+        for name, group in self._groups.items():
+            try:
+                validate_selector(group["container"], group["syntax"])
+                container = FieldReport(name + "<container>", group["container"], True)
+            except UnsupportedSelector as exc:
+                container = FieldReport(name + "<container>", group["container"], False, str(exc))
+            subs = []
+            for subname, field in group["subfields"].items():
+                try:
+                    validate_selector(field["selector"], field["syntax"])
+                    subs.append(FieldReport(subname, field["selector"], True))
+                except UnsupportedSelector as exc:
+                    subs.append(FieldReport(subname, field["selector"], False, str(exc)))
+            groups.append((name, container, subs))
+        return SchemaReport(fields, groups)
+
+    def frost_schema(self):
+        return {
+            "fields": {name: field["selector"] for name, field in self._fields.items()},
+            "groups": {
+                name: (
+                    group["container"],
+                    {subname: field["selector"] for subname, field in group["subfields"].items()},
+                )
+                for name, group in self._groups.items()
+            },
+        }
+
+    def extract(
+        self, html, encoding=None, *, content_type=None, url=None, strict=None
+    ):
+        from .engine import extract_columns, select_nodes
+
+        use_strict = self._strict if strict is None else strict
+        root = _parse_source(html, encoding, content_type, url)
+        names = list(self._fields)
+        selectors = [self._fields[name]["selector"] for name in names]
+        syntax_values = [self._fields[name]["syntax"] for name in names]
+        columns = []
+        for selector, field_syntax in zip(selectors, syntax_values):
+            columns.extend(extract_columns(root, [selector], strict=use_strict, syntax=field_syntax))
+        raw = {name: col for name, col in zip(names, columns)}
+        groups_out = {}
+        for name, group in self._groups.items():
+            containers = select_nodes(root, group["container"], group["syntax"])
+            rows = []
+            subnames = list(group["subfields"])
+            for container in containers:
+                row = {}
+                for subname in subnames:
+                    field = group["subfields"][subname]
+                    col = extract_columns(
+                        container,
+                        [field["selector"]],
+                        strict=use_strict,
+                        syntax=field["syntax"],
+                    )[0]
+                    row[subname] = _shape_value(col, field)
+                rows.append(row)
+            groups_out[name] = (rows[0] if rows else None) if group["one"] else rows
+        return Item(self._fields, raw, groups_out)
+
+    def extract_response(self, response, *, strict=None):
+        forced = getattr(response, "_encoding", None)
+        headers = getattr(response, "headers", None)
+        content_type = headers.get("Content-Type") if headers is not None else None
+        if isinstance(content_type, (bytes, bytearray)):
+            content_type = bytes(content_type).decode("latin-1")
+        return self.extract(
+            response.body,
+            forced,
+            content_type=content_type,
+            url=getattr(response, "url", None),
+            strict=strict,
+        )
+
+    def extract_with_navigation(
+        self, html, url, encoding=None, *, content_type=None,
+        base_url=True, meta_refresh=True, scripting=True, strict=None,
+    ):
+        item = self.extract(html, encoding, content_type=content_type, url=url, strict=strict)
+        nav = navigation(
+            html, url, encoding, content_type=content_type,
+            base_url=base_url, meta_refresh=meta_refresh, scripting=scripting,
+        )
+        return item, nav
+
+    def __len__(self):
+        return len(self._fields) + len(self._groups)
+
+    def __repr__(self):
+        return f"Page({', '.join(self._fields)})"
 
 
-def extract(html, queries, encoding=None, *, content_type=None, url=None, strict=True):
-    """Compatibility helper for simple named selectors: {name: selector}.
+def _shape_value(values, field):
+    mode = field["mode"]
+    if mode == "all":
+        value = list(values)
+    elif mode == "join":
+        value = field["separator"].join(values)
+    else:
+        value = values[0] if values else None
+    mapper = field["map"]
+    return mapper(value) if mapper is not None else value
 
-    With strict=False, unsupported selectors leave an empty column while
-    supported fields continue to be extracted.
-    """
+
+def check(queries=None, groups=None, *, syntax=None, parser="browser"):
+    if parser != "browser":
+        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
     page = Page()
-    for name, selector in queries.items():
-        page.field(name, selector)
-    return page.extract(
-        html, encoding, content_type=content_type, url=url, strict=strict
-    )
+    if hasattr(queries, "items"):
+        for name, selector in queries.items():
+            page.field(name, selector, syntax=syntax)
+    else:
+        for index, selector in enumerate(queries or []):
+            if isinstance(selector, tuple):
+                page.field(selector[0], selector[1], syntax=syntax)
+            else:
+                page.field(str(index), selector, syntax=syntax)
+    for index, group in enumerate(groups or []):
+        if len(group) == 2:
+            container, subfields = group
+            page.many(f"group[{index}]", container, subfields, syntax=syntax)
+        elif len(group) == 3:
+            name, container, subfields = group
+            page.many(name, container, subfields, syntax=syntax)
+        else:
+            raise TypeError("group must be (container, subfields) or (name, container, subfields)")
+    return page.check()
+
+
+__all__ = [
+    "Page", "Item", "UnsupportedSelector", "Navigation", "MetaRefresh",
+    "navigation", "extract", "extract_grouped", "check", "FieldReport", "SchemaReport",
+    "__version__",
+]
