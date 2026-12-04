@@ -1,3 +1,10 @@
+import pytest
+
+pytest.importorskip("bs4")
+pytest.importorskip("httpx")
+pytest.importorskip("requests")
+pytest.importorskip("parsel")
+
 from bs4 import BeautifulSoup
 import httpx
 import requests
