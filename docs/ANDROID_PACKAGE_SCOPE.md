@@ -19,8 +19,8 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 | Package | Status | Remaining work |
 |---|---|---|
 | `w3lib 2.6.0` | CI integration tested | Expand encoding and URL helper coverage beyond the current public call paths |
-| `Parsel` | Not yet compatible | Its public Selector API and lxml dependency need a dedicated adapter or replacement |
-| `Scrapy` | Not yet compatible | Depends on Parsel/lxml plus Twisted and other platform-sensitive components |
+| `Parsel` | CI integration tested through Scrapy on Linux | Android use depends on Termux's native `python-lxml` package; verify the full Parsel test surface on-device |
+| `Scrapy` | CI smoke test in progress | Android use still depends on Termux native packages for lxml, Twisted, cryptography, and other platform-sensitive components |
 | `BeautifulSoup4` | Independent pure-Python path | Not a Frostwork dependency; test in DroidPy's package matrix |
 | `selectolax` | Not in the pure-Python baseline | Rust-backed parser; use html5lib/cssselect2/elementpath alternatives |
 
@@ -35,3 +35,7 @@ Frostwork contributes the web-scraping and HTML extraction layer. DroidPy's runt
 ## Install order for w3lib 2.6.0
 
 Inside DroidPy's isolated environment, install the main `droidpy-frostwork-compat` wheel first (it installs the pure-Python dependencies), then install the local-only `frostwork` alias wheel with `--no-deps`, then install `w3lib==2.6.0` with `--no-deps`, and run `pip check`. This prevents pip from replacing the local alias with the upstream Rust/PyO3 distribution. Keep the three packages pinned together.
+
+## Optional lxml backend
+
+The default Frostwork browser parser stays pure Python. When using Termux's prebuilt lxml package, install `python-lxml` from the Termux repository and `cssselect` from PyPI, then create `Page(parser="lxml")`. Do not ask pip to compile lxml from source on Android. The CI integration job exercises this optional backend with the Linux lxml wheel; Android ARM64 package availability remains a separate verification step.
