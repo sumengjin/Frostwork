@@ -19,23 +19,26 @@ This document describes the recovered 0.2.4+android baseline. It is intentionall
 |---|---|
 | `Page.field(name, selector, syntax="css", map=None)` | Implemented |
 | `Page.field_all(...)` | Implemented |
-| `Page.field_join(..., separator=" ")` | Implemented |
+| `Page.field_join(..., separator="")` | Implemented |
 | `Item.get()`, `value()`, `get_all()`, `to_dict()` | Implemented |
-| `extract(html, {name: selector}, strict=True)` | Implemented helper; `strict=False` returns empty values for unsupported fields |
-| CSS tag, `*`, `#id`, `.class` | Implemented subset |
-| CSS attribute presence and exact equality | Implemented subset |
-| CSS descendant and child combinators | Implemented subset |
+| `extract(html, queries, strict=True)` | Implemented; returns one list column per selector in query order |
+| `extract_grouped(html, queries, groups, ...)` | Implemented subset; container-scoped groups return `[group][row][subfield][value]` |
+| `Page.many()` / `Page.one()` | Implemented subset; nested subfields support first/all/join cardinality |
+| `Page.check()` / `check()` | Implemented subset; compile-time selector audit without scanning HTML |
+| CSS selectors | Implemented through `cssselect2`; common Selectors 4 syntax is supported, with explicit dynamic-state pseudo-class exclusions |
+| CSS attribute presence, equality, and cssselect2-supported operators | Implemented subset |
+| CSS descendant, child, sibling, groups, and structural pseudo-classes | Implemented subset |
 | CSS `::text` and `::attr(name)` | Implemented extension |
-| XPath child / descendant paths | Implemented subset |
-| XPath simple `[@attr]` and `[@attr='value']` predicates | Implemented subset |
+| XPath 1.0/2.0 expressions | Implemented through `elementpath` XPath 2 parser; coverage is broader than the recovered hand-written subset |
+| XPath predicates, functions, attributes, and text | Implemented subset through elementpath |
 | XPath terminal `/text()` and `/@attr` | Implemented subset |
 
 ## Explicitly unsupported / not promised
 
-- Full CSS selector grammar, pseudo-classes, pseudo-elements, sibling combinators, selector groups, and all escaping rules.
-- Full XPath 1.0 / 2.0, arbitrary axes, functions, unions, positional predicates, and namespace handling.
-- Browser-equivalent HTML5 tree construction and malformed-markup recovery.
-- Complete WHATWG character encoding detection.
+- Full browser/upstream CSS parity, pseudo-element semantics beyond `::text`/`::attr`, and all CSS escaping edge cases.
+- Exact upstream XPath support matrix and all namespace/extension edge cases.
+- Exact Chrome/Firefox tree-construction parity for malformed markup; html5lib provides a standards-based pure-Python baseline.
+- Complete WHATWG encoding sniffing and chardetng-identical detection.
 - Streaming extraction, parser performance parity, and full upstream Frostwork API parity.
 
 Unsupported syntax should raise `UnsupportedSelector` where detected. If a construct is not recognized correctly, add a regression test before claiming support.
@@ -48,4 +51,4 @@ The CI workflow installs the actual `w3lib==2.6.0` package on Python 3.11–3.14
 
 ## Runtime dependencies
 
-The core remains free of Rust, Cargo, Maturin, C extensions, and platform-specific wheels. The only runtime dependency is `charset-normalizer`, used as a pure-Python best-effort substitute for upstream chardetng when a document is neither declared nor valid UTF-8. The detector is explicitly approximate and is tested against common legacy encodings.
+The runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`. They are pure-Python implementations with no Rust, Cargo, Maturin, lxml, C-extension, or platform-specific wheel requirement. `charset-normalizer` is a best-effort substitute for upstream chardetng when a document is neither declared nor valid UTF-8; rare detector decisions can differ.
