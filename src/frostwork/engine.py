@@ -222,18 +222,10 @@ def validate_selector(selector, syntax=None, parser="browser"):
         if not expression:
             raise UnsupportedSelector("CSS selector is empty")
         if parser == "lxml":
-            try:
-                from lxml import html as lxml_html
-                dummy = lxml_html.document_fromstring("<html></html>")
-                if hasattr(dummy, "cssselect"):
-                    try:
-                        dummy.cssselect(expression)
-                        return value, mode
-                    except ImportError:
-                        pass
-            except ImportError:
-                raise RuntimeError("parser='lxml' requires lxml")
-        _css_elements(parse_document("<html></html>", parser), expression, parser)
+            dummy = parse_document("<html></html>", "lxml")
+        else:
+            dummy = parse_document("<html></html>", "browser")
+        _css_elements(dummy, expression, parser)
     else:
         if parser == "lxml":
             try:
