@@ -10,7 +10,7 @@
 
 ## Phase 1 — API contract and correctness
 
-- [ ] Compare the exact w3lib 2.6 call contract against its supported Frostwork surface.
+- [x] Compare the exact w3lib 2.6 navigation and encoding call contract against its supported Frostwork surface.
 - [x] Add signature and return-shape tests for navigation edge cases.
 - [x] Add baseline regression cases for comments, void elements, and entity decoding.\n- [ ] Expand malformed HTML, nested elements, and script/style regression coverage.
 - [ ] Add CSS parser tests for whitespace, quoted attributes, escaping, and invalid syntax.
