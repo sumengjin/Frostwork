@@ -20,7 +20,17 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 |---|---|---|
 | `w3lib 2.6.0` | CI-tested with both the local wheel alias and the exact DroidPy asset seed; pip resolver does not fetch upstream Rust Frostwork | Expand encoding and URL helper coverage beyond the current public call paths |
 | `Parsel` | CI integration tested through Scrapy 2.20.0 on Linux | Android use depends on Termux's native `python-lxml` package; full on-device validation remains pending |
-| `requests` | Linux CI smoke-tested | Pure-Python HTTP session/cookie API; Android ARM64 validation pending |\n| `aiohttp` | Linux CI smoke-tested | Async client and cookie jar; Android ARM64 validation pending |\n| `cloudscraper` | Linux CI smoke-tested | Requests-compatible session wrapper; Android ARM64 validation pending |\n| `fake-useragent` | Linux CI smoke-tested | Bundled local user-agent data path; Android ARM64 validation pending |\n| `feedparser` | Linux CI smoke-tested | RSS/Atom parsing; Android ARM64 validation pending |\n| `curl-cffi` | Linux CI smoke-tested | Session API; Android requires a compatible native build or Termux package |\n| `selectolax` | Linux CI smoke-tested using Lexbor backend | Native parser; Android requires a compatible Termux package, not a source build |\n| `trafilatura` | Linux CI smoke-tested | Article extraction path; Android ARM64 validation pending |\n| `jinja2`, `bottle`, `websockets`, `starlette`, `pyjwt` | Linux CI smoke-tested | Common templating, web, websocket, and token APIs; Android ARM64 validation pending |\n| `grpcio` | Linux CI smoke-tested | Import/runtime surface; Android requires Termux ARM64 native package |\n| `brotli` | Linux CI smoke-tested | Compression round-trip; Android uses Termux prebuilt package |
+| `requests` | Linux CI smoke-tested | Pure-Python HTTP session/cookie API; Android ARM64 validation pending |
+| `aiohttp` | Linux CI smoke-tested | Async client and cookie jar; Android ARM64 validation pending |
+| `cloudscraper` | Linux CI smoke-tested | Requests-compatible session wrapper; Android ARM64 validation pending |
+| `fake-useragent` | Linux CI smoke-tested | Bundled local user-agent data path; Android ARM64 validation pending |
+| `feedparser` | Linux CI smoke-tested | RSS/Atom parsing; Android ARM64 validation pending |
+| `curl-cffi` | Linux CI smoke-tested | Session API; Android requires a compatible native build or Termux package |
+| `selectolax` | Linux CI smoke-tested using Lexbor backend | Native parser; Android requires a compatible Termux package, not a source build |
+| `trafilatura` | Linux CI smoke-tested | Article extraction path; Android ARM64 validation pending |
+| `jinja2`, `bottle`, `websockets`, `starlette`, `pyjwt` | Linux CI smoke-tested | Common templating, web, websocket, and token APIs; Android ARM64 validation pending |
+| `grpcio` | Linux CI smoke-tested | Import/runtime surface; Android requires Termux ARM64 native package |
+| `brotli` | Linux CI smoke-tested | Compression round-trip; Android uses Termux prebuilt package |
 | `httpx` | Linux CI smoke-tested | Pure-Python sync client/cookie API; Android ARM64 validation pending |
 | `Scrapy` | CI smoke test passed with Scrapy 2.20.0, Parsel, w3lib 2.6.0, and lxml | Android use still depends on Termux native packages for lxml, Twisted, cryptography, and other platform-sensitive components |
 | `BeautifulSoup4` | Linux CI smoke-tested with `html.parser` | Independent pure-Python path; Android ARM64 install still needs device validation |
