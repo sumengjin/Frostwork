@@ -412,7 +412,7 @@ class Item:
                 state = "processing_failed"
                 issues.append(ValidationIssue(name, "processing_failed", str(exc)))
             states[name] = state
-            if name in required and (state == "no_match" or state == "processed_empty"):
+            if name in required and state != "processing_failed" and _is_empty(processed.get(name)):
                 issues.append(ValidationIssue(name, "required", f"required value is empty ({state})"))
             if name in counts:
                 low, high = counts[name]
@@ -610,7 +610,12 @@ def extract_grouped(
     grouped = []
     for container_selector, subfields in groups:
         pairs = list(subfields.items()) if hasattr(subfields, "items") else list(subfields)
-        containers = select_nodes(root, container_selector, syntax)
+        try:
+            containers = select_nodes(root, container_selector, syntax)
+        except UnsupportedSelector:
+            if strict:
+                raise
+            containers = []
         rows = []
         for container in containers:
             columns = extract_columns(
@@ -753,7 +758,12 @@ class Page:
         raw = {name: col for name, col in zip(names, columns)}
         groups_out = {}
         for name, group in self._groups.items():
-            containers = select_nodes(root, group["container"], group["syntax"])
+            try:
+                containers = select_nodes(root, group["container"], group["syntax"])
+            except UnsupportedSelector:
+                if use_strict:
+                    raise
+                containers = []
             rows = []
             subnames = list(group["subfields"])
             for container in containers:
