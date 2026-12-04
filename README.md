@@ -4,7 +4,11 @@
 
 Frostwork is being separated from DroidPy into an independently maintained Python project. The first recovered implementation is the DroidPy pure-Python compatibility layer originally added on 2026-11-25 and incrementally fixed through 2026-11-25. This repository preserves that implementation as the starting point; it does **not** claim full feature or performance parity with every upstream Frostwork release.
 
-## Important package-name distinction\n\nThe upstream Scrapy project already owns the PyPI distribution named `frostwork` and provides a Rust/PyO3 implementation. This repository is DroidPy's Android compatibility implementation, not a fork or release of that upstream package. Its installable project name is `droidpy-frostwork-compat`, while its Python import namespace remains `frostwork` so DroidPy can provide the API surface consumed by `w3lib 2.6`. Do not publish this project under the `frostwork` distribution name. The repository includes `setup_android_alias.py` to build a **local-only** `frostwork` distribution alias for DroidPy; that wheel is installed only inside DroidPy's isolated environment so pip can satisfy w3lib's declared dependency without downloading the upstream Rust package. Never upload the alias wheel to PyPI.\n\n## Project goals
+## Important package-name distinction
+
+The upstream Scrapy project already owns the PyPI distribution named `frostwork` and provides a Rust/PyO3 implementation. This repository is DroidPy's Android compatibility implementation, not a fork or release of that upstream package. Its installable project name is `droidpy-frostwork-compat`, while its Python import namespace remains `frostwork` so DroidPy can provide the API surface consumed by `w3lib 2.6`. Do not publish this project under the `frostwork` distribution name. The repository includes `setup_android_alias.py` to build a **local-only** `frostwork` distribution alias for DroidPy; that wheel is installed only inside DroidPy's isolated environment so pip can satisfy w3lib's declared dependency without downloading the upstream Rust package. Never upload the alias wheel to PyPI.
+
+## Project goals
 
 - Keep the core implementation pure Python and usable on Android ARM64 without Rust, Cargo, or Maturin.
 - Provide the `navigation()` result shape and behavior needed by the w3lib 2.6 integration path.
@@ -15,11 +19,13 @@ Frostwork is being separated from DroidPy into an independently maintained Pytho
 
 ## Current status
 
-**Current version: 0.2.4+android — early compatibility implementation.**\n\nThe CI suite tests Python 3.10–3.14 and runs integration checks against the real `w3lib 2.6.0` on Python 3.11–3.14.
+**Current version: 0.2.4+android — early compatibility implementation.**
+
+The CI suite tests Python 3.10–3.14 and runs integration checks against the real `w3lib 2.6.0` on Python 3.11–3.14.
 
 Implemented today:
 
-- `navigation()`: browser-oriented first usable base URL and first applicable meta-refresh selection.
+- `navigation()`: browser-oriented first base href and first applicable meta-refresh selection.
 - UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, meta charset fallback, and UTF-8-first autodetection.
 - `Page.field()`, `Page.field_all()`, and `Page.field_join()`.
 - `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
