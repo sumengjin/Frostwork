@@ -15,12 +15,12 @@ Frostwork is being separated from DroidPy into an independently maintained Pytho
 
 ## Current status
 
-**Current version: 0.2.3+android — early compatibility implementation.**
+**Current version: 0.2.4+android — early compatibility implementation.**
 
 Implemented today:
 
-- `navigation()`: base URL discovery and shortest meta-refresh selection.
-- UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, and a basic meta charset fallback.
+- `navigation()`: browser-oriented first usable base URL and first applicable meta-refresh selection.
+- UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, meta charset fallback, and UTF-8-first autodetection.
 - `Page.field()`, `Page.field_all()`, and `Page.field_join()`.
 - `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
 - Common CSS tag, id, class, attribute-presence and attribute-equality selectors; descendant and child combinators; `::text` and `::attr(name)`.
