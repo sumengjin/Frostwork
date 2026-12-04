@@ -19,8 +19,8 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 | Package | Status | Remaining work |
 |---|---|---|
 | `w3lib 2.6.0` | CI integration tested | Expand encoding and URL helper coverage beyond the current public call paths |
-| `Parsel` | CI integration tested through Scrapy on Linux | Android use depends on Termux's native `python-lxml` package; verify the full Parsel test surface on-device |
-| `Scrapy` | CI smoke test in progress | Android use still depends on Termux native packages for lxml, Twisted, cryptography, and other platform-sensitive components |
+| `Parsel` | CI integration tested through Scrapy 2.20.0 on Linux | Android use depends on Termux's native `python-lxml` package; full on-device validation remains pending |
+| `Scrapy` | CI smoke test passed with Scrapy 2.20.0, Parsel, w3lib 2.6.0, and lxml | Android use still depends on Termux native packages for lxml, Twisted, cryptography, and other platform-sensitive components |
 | `BeautifulSoup4` | Independent pure-Python path | Not a Frostwork dependency; test in DroidPy's package matrix |
 | `selectolax` | Not in the pure-Python baseline | Rust-backed parser; use html5lib/cssselect2/elementpath alternatives |
 
