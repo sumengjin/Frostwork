@@ -74,7 +74,7 @@ print(item.to_dict())
 
 ## Android / DroidPy integration
 
-DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy should consume a pinned Frostwork release or source revision rather than silently maintaining a second divergent copy.
+DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy 2.0 now seeds the pinned 0.3.1+android source and local distribution metadata into its runtime import path. CI verifies that pip recognizes this exact asset seed, installs w3lib 2.6.0 without pulling the upstream Rust package, and successfully exercises the w3lib HTML helpers.
 
 The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. The new CI tests real `w3lib==2.6.0` against a private local distribution alias. The build artifact contains both wheels; install them in this order inside DroidPy's isolated environment:
 
