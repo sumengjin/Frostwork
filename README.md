@@ -37,7 +37,7 @@ Implemented today:
 - Explicit `UnsupportedSelector` errors for unsupported syntax.
 - `strict=False` extraction that preserves supported fields and returns empty values for unsupported selectors.
 
-Not yet implemented: full browser/upstream selector parity, upstream chardetng-equivalent encoding detection, lxml parser mode, full upstream Frostwork validation and web-poet APIs, streaming parsing, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
+Not yet implemented: full browser/upstream selector parity, upstream chardetng-equivalent encoding detection, full upstream Frostwork validation and web-poet APIs, streaming parsing, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
 
 ## Installation
 
@@ -48,7 +48,7 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-The runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`. They are Python implementations and do not require Rust, Cargo, Maturin, lxml, or platform-specific native wheels.
+The default runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`; all are Python implementations. An optional `parser="lxml"` backend uses the native lxml package when available. On Android, use the Termux `python-lxml` package and install the pure-Python `cssselect` package; the default browser backend remains fully usable without lxml.
 
 ## Basic usage
 
