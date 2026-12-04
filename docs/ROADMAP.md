@@ -18,7 +18,7 @@
 - [ ] Expand CSS escape and comma-group terminal coverage.
 - [x] Establish elementpath-backed XPath 2 parsing and baseline tests for functions, predicates, descendant axes, and empty results.
 - [ ] Audit XPath result ordering and the upstream Frostwork compatibility corpus.
-- [ ] Define stable public exceptions and versioning rules.
+- [x] Define stable public exceptions and versioning rules.\n- [x] Add basic item validation, transform error reporting, and required/count checks.
 
 ## Phase 2 — Selector coverage
 
