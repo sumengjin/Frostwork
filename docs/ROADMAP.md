@@ -6,7 +6,7 @@
 - [x] Recover the existing navigation and extraction tests.
 - [x] Establish an independent package layout and CI test entry point.
 - [x] Create the dedicated GitHub repository and move this standalone tree into it.
-- [ ] Add a reproducible release workflow and publish the recovered baseline.
+- [x] Add a reproducible wheel/sdist build workflow and upload build artifacts.\n- [ ] Publish a GitHub release with the verified artifacts.
 
 ## Phase 1 — API contract and correctness
 
@@ -29,7 +29,7 @@
 
 ## Phase 3 — Android integration
 
-- [ ] Build versioned pure-Python wheels / source distributions, including the private Android dependency alias (never publish that alias to PyPI).
+- [x] Build versioned pure-Python wheels / source distributions, including the private Android dependency alias (never publish that alias to PyPI).
 - [ ] Validate installation on DroidPy Android 11 and Android 13 devices.
 - [ ] Replace the duplicated APK-seeded source with a pinned package release.
 - [ ] Preserve a fallback path for offline installation.
