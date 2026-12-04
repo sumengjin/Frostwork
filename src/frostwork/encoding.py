@@ -201,28 +201,52 @@ def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     raw = bytes(body)
     try:
         raw.decode("utf-8")
-        return "UTF-8"
+        valid_utf8 = True
     except UnicodeDecodeError:
-        pass
+        valid_utf8 = False
 
     host = ""
+    scheme = ""
     if url:
         from urllib.parse import urlsplit
 
         try:
-            host = (urlsplit(url).hostname or "").lower()
+            parsed = urlsplit(url)
+            host = (parsed.hostname or "").lower()
+            scheme = parsed.scheme.lower()
         except ValueError:
-            host = ""
+            pass
     suffix = host.rsplit(".", 1)[-1] if "." in host else ""
-    regional = {
+    defaults = {
         "jp": "Shift_JIS",
+        "ru": "windows-1251",
+        "by": "windows-1251",
+        "bg": "windows-1251",
+        "uk": "windows-1251",
+        "lt": "windows-1257",
+        "lv": "windows-1257",
+        "et": "windows-1257",
+        "tr": "windows-1254",
+        "gr": "windows-1253",
+        "il": "windows-1255",
+        "ar": "windows-1256",
+        "eg": "windows-1256",
+        "ir": "windows-1256",
+        "sa": "windows-1256",
         "cn": "GBK",
         "sg": "GBK",
         "kr": "EUC-KR",
         "tw": "Big5",
         "hk": "Big5",
     }
-    return regional.get(suffix, "windows-1252")
+    if valid_utf8:
+        if scheme in ("http", "https"):
+            return defaults.get(suffix, "windows-1252")
+        return "UTF-8"
+
+    # The full upstream implementation uses chardetng. Keep this fallback dependency-free
+    # until a pure-Python detector is selected and tested.
+    return defaults.get(suffix, "windows-1252")
 
 
 def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optional[str] = None,
