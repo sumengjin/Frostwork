@@ -645,6 +645,7 @@ class Page:
         self._parser = parser
         self._fields = {}
         self._groups = {}
+        self._validated = False
 
     @property
     def parser(self):
@@ -664,6 +665,7 @@ class Page:
             "map": mapper,
             "syntax": syntax,
         }
+        self._validated = False
         return self
 
     def field(self, name, selector, *, map=None, syntax=None):
@@ -701,6 +703,7 @@ class Page:
             "one": one,
             "syntax": syntax,
         }
+        self._validated = False
         return self
 
     def many(self, name, container, subfields, *, syntax=None):
@@ -754,6 +757,9 @@ class Page:
         from .engine import extract_columns, select_nodes
 
         use_strict = self._strict if strict is None else strict
+        if use_strict and not self._validated:
+            self.check().raise_for_status()
+            self._validated = True
         root = _parse_source(html, encoding, content_type, url)
         names = list(self._fields)
         selectors = [self._fields[name]["selector"] for name in names]
