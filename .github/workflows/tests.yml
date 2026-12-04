@@ -46,8 +46,22 @@ jobs:
       - run: python -m pip check
       - run: python -m pytest -q
 
+  scrapy-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -e ".[test]" wheel
+      - run: python setup_android_alias.py
+      - run: python -m pip install --no-deps dist/android-alias/frostwork-*.whl
+      - run: python -m pip install "Scrapy==2.20.0"
+      - run: python -m pip check
+      - run: python -m pytest -q tests/test_scrapy_compat.py
+
   package:
-    needs: [test, w3lib-compat]
+    needs: [test, w3lib-compat, scrapy-compat]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
