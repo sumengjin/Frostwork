@@ -15,7 +15,7 @@ Frostwork is being separated from DroidPy into an independently maintained Pytho
 
 ## Current status
 
-**Recovered baseline: 0.2.2+android — early compatibility implementation.**
+**Current version: 0.2.3+android — early compatibility implementation.**
 
 Implemented today:
 
@@ -26,6 +26,7 @@ Implemented today:
 - Common CSS tag, id, class, attribute-presence and attribute-equality selectors; descendant and child combinators; `::text` and `::attr(name)`.
 - A deliberately limited XPath subset for child/descendant paths, simple attribute predicates, terminal `/text()`, and `/@attribute`.
 - Explicit `UnsupportedSelector` errors for unsupported syntax.
+- `strict=False` extraction that preserves supported fields and returns empty values for unsupported selectors.
 
 Not yet implemented: complete CSS or XPath standards, HTML5 tree-construction parity, the full WHATWG encoding-sniffing algorithm, streaming parsing, every upstream Frostwork API, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
 
