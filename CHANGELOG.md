@@ -49,3 +49,5 @@
 - Add optional `parser="lxml"` mode for Termux installations with the prebuilt lxml package.
 - Keep the default browser parser pure Python and dependency-free from lxml.
 - Verify real Scrapy 2.20.0 / Parsel / w3lib 2.6.0 integration and the optional lxml backend in CI.
+
+- Integrate the 0.3.1+android source, encoding module, selector engine, and pip-visible local distribution metadata into DroidPy 2.0's runtime seed. A cross-repository CI job confirms w3lib 2.6.0 resolves the local alias and does not download the upstream Rust package.
