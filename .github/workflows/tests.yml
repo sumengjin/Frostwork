@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e ".[test]" wheel
-      - run: python setup_android_alias.py bdist_wheel --dist-dir dist/android-alias
+      - run: python setup_android_alias.py
       - run: python -m pip install --no-deps dist/android-alias/frostwork-*.whl
       - run: python -m pip install "w3lib==2.6.0"
       - run: python -m pip check
