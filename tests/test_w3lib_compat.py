@@ -17,13 +17,11 @@ def test_w3lib_dependency_resolves_to_android_compat_distribution():
     assert importlib.metadata.version("frostwork") == "0.2.4+android"
 
 
-def test_w3lib_valid_utf8_detection_ignores_japanese_url_suffix():
+def test_w3lib_valid_utf8_network_detection_uses_domain_default():
     body = "東京 café".encode("utf-8")
-    assert html_encoding(None, body, url="https://example.jp/") == "utf-8"
-    assert html_to_unicode(None, body, url="https://example.jp/") == (
-        "utf-8",
-        "東京 café",
-    )
+    assert html_encoding(None, body, url="https://example.jp/") == "cp932"
+    assert html_encoding(None, body, url="https://example.com/") == "cp1252"
+    assert html_to_unicode(None, body) == ("utf-8", "東京 café")
 
 
 def test_w3lib_legacy_encoding_detection_uses_japanese_domain_fallback():
@@ -47,15 +45,15 @@ def test_w3lib_base_url_uses_first_href_even_when_empty():
     assert get_base_url(html, "https://example.com/start") == "https://example.com/start"
 
 
-def test_w3lib_meta_refresh_uses_first_applicable_refresh():
+def test_w3lib_meta_refresh_uses_shortest_delay_and_later_tie():
     html = """
     <base href="/shop/">
     <meta http-equiv="refresh" content="8;url=later">
     <meta http-equiv="refresh" content="2;url=earlier">
     """
     assert get_meta_refresh(html, "https://example.com/start") == (
-        8.0,
-        "https://example.com/shop/later",
+        2.0,
+        "https://example.com/shop/earlier",
     )
 
 
