@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "droidpy-frostwork-compat"
-version = "0.2.4+android"
+version = "0.3.0+android"
 description = "Pure-Python HTML navigation and extraction compatibility layer for Android-first Python runtimes"
 readme = "README.md"
 requires-python = ">=3.10"
