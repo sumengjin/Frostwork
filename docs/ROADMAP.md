@@ -44,3 +44,26 @@
 - Requiring Rust, Cargo, Maturin, or a native compiler.
 - Claiming full parity before the relevant tests exist.
 - Breaking DroidPy's known-good `w3lib<2.6` fallback before the new integration is verified.
+
+
+## Phase 4 — DroidPy package marketplace and storage lifecycle
+
+These are runtime/package-manager responsibilities implemented in DroidPy and integrated with Frostwork; Frostwork must expose the compatibility/build metadata needed by the manager.
+
+- [ ] Add an in-app package marketplace connected to the official PyPI package index and PyPI JSON API.
+- [ ] Provide package search, project details, release/version selection, Python/Android compatibility indicators, dependency previews, and project links.
+- [ ] Support install, upgrade, downgrade, uninstall, and install logs through the same resolver used by pip; do not create a separate incompatible package database.
+- [ ] Track installed files, direct dependencies, reverse dependencies, native shared libraries, and ownership so uninstall never removes files still required by another package.
+- [ ] Add safe temporary-build cleanup, failed-build cleanup, orphaned-artifact inspection, and separately controlled wheel-cache cleanup.
+- [ ] Show storage usage by installed packages, build tools, native libraries, wheel cache, and temporary files; require confirmation before deleting reusable caches or build toolchains.
+- [ ] Preserve offline reinstall where cached wheels and dependencies are available.
+
+## Phase 5 — Android native wheel and shared-library build system
+
+- [ ] Add an Android ARM64 build backend that obtains source distributions when no compatible wheel exists; never attempt to convert an x86_64 binary wheel into ARM64 by renaming or repacking it.
+- [ ] Build native extensions from source with the matching Android/Termux toolchain and Python ABI, including C, C++, and Rust projects where their upstream build systems permit it.
+- [ ] Build or port compatible native dependencies as Android ARM64 shared libraries; use Bionic/Android APIs or explicit compatibility shims rather than assuming glibc binaries are loadable on Android.
+- [ ] Record each build's source hash, compiler/toolchain versions, Android API level, Python ABI, dependency graph, build flags, and resulting wheel/shared-library hashes.
+- [ ] Validate produced wheels by installing and exercising their core APIs on Android ARM64; Linux CI success alone must not mark a package Android-compatible.
+- [ ] Cache successful wheels and shared libraries by full ABI/toolchain/dependency key; invalidate safely when any key changes.
+- [ ] Report unsupported system APIs and missing native dependencies clearly, and fall back to pure-Python alternatives where practical.
