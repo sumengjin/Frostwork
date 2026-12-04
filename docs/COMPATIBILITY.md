@@ -21,7 +21,7 @@ This document describes the recovered 0.2.2+android baseline. It is intentionall
 | `Page.field_all(...)` | Implemented |
 | `Page.field_join(..., separator=" ")` | Implemented |
 | `Item.get()`, `value()`, `get_all()`, `to_dict()` | Implemented |
-| `extract(html, {name: selector}, strict=True)` | Implemented helper |
+| `extract(html, {name: selector}, strict=True)` | Implemented helper; `strict=False` returns empty values for unsupported fields |
 | CSS tag, `*`, `#id`, `.class` | Implemented subset |
 | CSS attribute presence and exact equality | Implemented subset |
 | CSS descendant and child combinators | Implemented subset |
