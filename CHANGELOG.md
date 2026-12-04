@@ -40,3 +40,6 @@
 - Expand `Page` with nested `many()` / `one()` groups, schema checks, response extraction, and navigation extraction.
 - Align `Item` cardinality behavior, including `get()`, `get_all()`, `value()`, `empty_fields()`, and JSON output.
 - Keep the Android dependency stack pure Python and preserve the local-only w3lib dependency alias.
+
+- Add item validation reports, required-field/count checks, nested group validation, and transform error context.
+- Make CI cancel superseded same-branch runs and build distributable wheel/sdist artifacts only after the full test matrix passes.
