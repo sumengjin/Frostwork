@@ -29,6 +29,7 @@ dependencies = ["charset-normalizer>=3.3", "html5lib>=1.1", "cssselect2>=0.7", "
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+lxml = ["lxml>=5.1.0", "cssselect>=1.2.0"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
