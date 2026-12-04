@@ -18,7 +18,7 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 
 | Package | Status | Remaining work |
 |---|---|---|
-| `w3lib 2.6.0` | <badge>CI integration tested</badge> | Expand encoding and URL helper coverage beyond the current public call paths |
+| `w3lib 2.6.0` | CI integration tested | Expand encoding and URL helper coverage beyond the current public call paths |
 | `Parsel` | Not yet compatible | Its public Selector API and lxml dependency need a dedicated adapter or replacement |
 | `Scrapy` | Not yet compatible | Depends on Parsel/lxml plus Twisted and other platform-sensitive components |
 | `BeautifulSoup4` | Independent pure-Python path | Not a Frostwork dependency; test in DroidPy's package matrix |
