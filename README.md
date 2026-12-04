@@ -26,7 +26,7 @@ The CI suite tests Python 3.10–3.14 and runs integration checks against the re
 Implemented today:
 
 - `navigation()`: browser-oriented first base href and shortest-delay meta-refresh selection (later declaration wins ties).
-- UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, meta charset fallback, and browser-oriented URL/TLD-aware autodetection.
+- UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, meta charset fallback, and browser-oriented URL/TLD-aware autodetection with a pure-Python legacy detector.
 - `Page.field()`, `Page.field_all()`, and `Page.field_join()`.
 - `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
 - Common CSS tag, id, class, attribute-presence and attribute-equality selectors; descendant and child combinators; `::text` and `::attr(name)`.
@@ -45,7 +45,7 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-The package is pure Python and has no runtime third-party dependencies.
+The implementation is pure Python; `charset-normalizer` is the only runtime dependency and provides a mobile-compatible fallback for legacy text encodings.
 
 ## Basic usage
 
