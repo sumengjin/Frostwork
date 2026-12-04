@@ -24,3 +24,5 @@
 - Add regression tests for navigation ordering, ignored elements, refresh reloads, and encoding fallback.
 
 - Add CI integration coverage against the actual w3lib 2.6.0 package and a local-only dependency alias for DroidPy.
+
+- Correct the private alias wheel builder to use an isolated build project, avoiding the public project's distribution metadata.
