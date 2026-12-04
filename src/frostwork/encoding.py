@@ -220,6 +220,26 @@ def declared_encoding(body) -> Optional[str]:
     return name
 
 
+
+
+def decode(body, label: str) -> str:
+    """Decode bytes with the WHATWG encoding named by *label*."""
+    name = resolve_label(label)
+    if name is None:
+        raise LookupError(f"unknown encoding: {label}")
+    raw = bytes(body)
+    if name == "replacement":
+        return "" if not raw else "\\ufffd"
+    if name == "x-user-defined":
+        return "".join(
+            chr(byte) if byte < 128 else chr(0xF780 + byte - 128)
+            for byte in raw
+        )
+    codec = _CODECS.get(name)
+    if codec is None:
+        raise LookupError(f"unsupported encoding: {name}")
+    return raw.decode(codec, "replace")
+
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     """Guess an undeclared encoding using URL defaults and a pure-Python detector."""
     raw = bytes(body)
