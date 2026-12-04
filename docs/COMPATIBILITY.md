@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-This document describes the recovered 0.3.0+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
+This document describes the recovered 0.3.1+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
 
 ## Navigation
 
