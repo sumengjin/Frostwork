@@ -561,10 +561,10 @@ def _normalise_queries(queries):
     return list(queries)
 
 
-def _parse_source(html, encoding=None, content_type=None, url=None):
+def _parse_source(html, encoding=None, content_type=None, url=None, parser="browser"):
     from .engine import parse_document
 
-    return parse_document(_decode(html, encoding, content_type, url))
+    return parse_document(_decode(html, encoding, content_type, url), parser)
 
 
 def extract(
@@ -587,13 +587,13 @@ def extract(
     from .engine import extract_columns, validate_selector
 
     selectors = _normalise_queries(queries)
-    if parser != "browser":
-        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+    if parser not in ("browser", "lxml"):
+        raise ValueError("parser must be 'browser' or 'lxml'")
     if strict:
         for selector in selectors:
-            validate_selector(selector, syntax)
-    root = _parse_source(html, encoding, content_type, url)
-    return extract_columns(root, selectors, strict=strict, syntax=syntax)
+            validate_selector(selector, syntax, parser)
+    root = _parse_source(html, encoding, content_type, url, parser)
+    return extract_columns(root, selectors, strict=strict, syntax=syntax, parser=parser)
 
 
 def extract_grouped(
@@ -616,8 +616,8 @@ def extract_grouped(
     """
     from .engine import extract_columns, select_nodes, validate_selector
 
-    if parser != "browser":
-        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+    if parser not in ("browser", "lxml"):
+        raise ValueError("parser must be 'browser' or 'lxml'")
     selectors = _normalise_queries(queries)
     group_specs = [
         (container, list(subfields.items()) if hasattr(subfields, "items") else list(subfields))
@@ -625,17 +625,17 @@ def extract_grouped(
     ]
     if strict:
         for selector in selectors:
-            validate_selector(selector, syntax)
+            validate_selector(selector, syntax, parser)
         for container, pairs in group_specs:
-            validate_selector(container, syntax)
+            validate_selector(container, syntax, parser)
             for _, selector in pairs:
-                validate_selector(selector, syntax)
-    root = _parse_source(html, encoding, content_type, url)
-    flat = extract_columns(root, selectors, strict=strict, syntax=syntax)
+                validate_selector(selector, syntax, parser)
+    root = _parse_source(html, encoding, content_type, url, parser)
+    flat = extract_columns(root, selectors, strict=strict, syntax=syntax, parser=parser)
     grouped = []
     for container_selector, pairs in group_specs:
         try:
-            containers = select_nodes(root, container_selector, syntax)
+            containers = select_nodes(root, container_selector, syntax, parser)
         except UnsupportedSelector:
             if strict:
                 raise
@@ -647,6 +647,7 @@ def extract_grouped(
                 [selector for _, selector in pairs],
                 strict=strict,
                 syntax=syntax,
+                parser=parser,
             )
             rows.append(columns)
         grouped.append(rows)
@@ -657,8 +658,8 @@ class Page:
     """Reusable declarative schema for extracting named fields and nested groups."""
 
     def __init__(self, *, strict=True, parser="browser"):
-        if parser != "browser":
-            raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
+        if parser not in ("browser", "lxml"):
+            raise ValueError("parser must be 'browser' or 'lxml'")
         self._strict = strict
         self._parser = parser
         self._fields = {}
@@ -736,21 +737,21 @@ class Page:
         fields = []
         for name, field in self._fields.items():
             try:
-                validate_selector(field["selector"], field["syntax"])
+                validate_selector(field["selector"], field["syntax"], self._parser)
                 fields.append(FieldReport(name, field["selector"], True))
             except UnsupportedSelector as exc:
                 fields.append(FieldReport(name, field["selector"], False, str(exc)))
         groups = []
         for name, group in self._groups.items():
             try:
-                validate_selector(group["container"], group["syntax"])
+                validate_selector(group["container"], group["syntax"], self._parser)
                 container = FieldReport(name + "<container>", group["container"], True)
             except UnsupportedSelector as exc:
                 container = FieldReport(name + "<container>", group["container"], False, str(exc))
             subs = []
             for subname, field in group["subfields"].items():
                 try:
-                    validate_selector(field["selector"], field["syntax"])
+                    validate_selector(field["selector"], field["syntax"], self._parser)
                     subs.append(FieldReport(subname, field["selector"], True))
                 except UnsupportedSelector as exc:
                     subs.append(FieldReport(subname, field["selector"], False, str(exc)))
@@ -778,18 +779,18 @@ class Page:
         if use_strict and not self._validated:
             self.check().raise_for_status()
             self._validated = True
-        root = _parse_source(html, encoding, content_type, url)
+        root = _parse_source(html, encoding, content_type, url, self._parser)
         names = list(self._fields)
         selectors = [self._fields[name]["selector"] for name in names]
         syntax_values = [self._fields[name]["syntax"] for name in names]
         columns = []
         for selector, field_syntax in zip(selectors, syntax_values):
-            columns.extend(extract_columns(root, [selector], strict=use_strict, syntax=field_syntax))
+            columns.extend(extract_columns(root, [selector], strict=use_strict, syntax=field_syntax, parser=self._parser))
         raw = {name: col for name, col in zip(names, columns)}
         groups_out = {}
         for name, group in self._groups.items():
             try:
-                containers = select_nodes(root, group["container"], group["syntax"])
+                containers = select_nodes(root, group["container"], group["syntax"], self._parser)
             except UnsupportedSelector:
                 if use_strict:
                     raise
@@ -805,6 +806,7 @@ class Page:
                         [field["selector"]],
                         strict=use_strict,
                         syntax=field["syntax"],
+                        parser=self._parser,
                     )[0]
                     row[subname] = _shape_value(col, field)
                 rows.append(row)
@@ -856,9 +858,9 @@ def _shape_value(values, field):
 
 
 def check(queries=None, groups=None, *, syntax=None, parser="browser"):
-    if parser != "browser":
-        raise ValueError("This pure-Python build supports parser='browser'; lxml mode is unavailable")
-    page = Page()
+    if parser not in ("browser", "lxml"):
+        raise ValueError("parser must be 'browser' or 'lxml'")
+    page = Page(parser=parser)
     if hasattr(queries, "items"):
         for name, selector in queries.items():
             page.field(name, selector, syntax=syntax)
