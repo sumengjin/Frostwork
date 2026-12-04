@@ -53,3 +53,6 @@
 - Integrate the 0.3.1+android source, encoding module, selector engine, and pip-visible local distribution metadata into DroidPy 2.0's runtime seed. A cross-repository CI job confirms w3lib 2.6.0 resolves the local alias and does not download the upstream Rust package.
 
 - Extend crawler-stack CI smoke coverage to requests, httpx, and BeautifulSoup alongside Parsel and Scrapy.
+
+- Add a broad Linux smoke suite for the common crawler/web catalog: aiohttp, cloudscraper, fake-useragent, feedparser, Jinja2, Bottle, websockets, Starlette, PyJWT, Brotli, grpcio, curl-cffi, Selectolax/Lexbor, and Trafilatura.
+- Gate package artifact creation on the extended crawler smoke suite and the exact DroidPy asset-seed resolver test.
