@@ -140,7 +140,7 @@ def validate_selector(selector, syntax=None):
         _css_elements(parse_document("<html></html>"), expression)
     else:
         import elementpath
-        from elementpath import XPath1Parser
+        from elementpath import XPath2Parser
 
         try:
             XPath2Parser().parse(value)
@@ -178,10 +178,10 @@ def select_nodes(root, selector, syntax=None):
             raise UnsupportedSelector("A container selector must select elements, not values")
         return _css_elements(root, expression)
     import elementpath
-    from elementpath import XPath1Parser
+    from elementpath import XPath2Parser
 
     try:
-        results = elementpath.select(root, value, parser=XPath1Parser)
+        results = elementpath.select(root, value, parser=XPath2Parser)
     except Exception as exc:
         raise UnsupportedSelector(str(exc)) from exc
     return [result for result in results if isinstance(result, ET.Element)]
