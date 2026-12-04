@@ -33,7 +33,7 @@ Implemented today:
 - `Item.get()`, `Item.value()`, `Item.get_all()`, `Item.to_dict()`, `Item.to_json()`, `Item.empty_fields()`, and `Item.validate()`.
 - CSS selectors through `cssselect2`, including common structural pseudo-classes and attribute operators; `::text` and `::attr(name)` extensions.
 - XPath expressions through `elementpath`'s XPath 2.0 parser, with a pure-Python HTML5 tree built by `html5lib`.
-- A deliberately limited XPath subset for child/descendant paths, simple attribute predicates, terminal `/text()`, and `/@attribute`.
+- XPath support through elementpath, including common paths, predicates, text/attribute results, and XPath 2.0 functions.
 - Explicit `UnsupportedSelector` errors for unsupported syntax.
 - `strict=False` extraction that preserves supported fields and returns empty values for unsupported selectors.
 
