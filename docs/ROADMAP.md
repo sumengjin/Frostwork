@@ -6,7 +6,8 @@
 - [x] Recover the existing navigation and extraction tests.
 - [x] Establish an independent package layout and CI test entry point.
 - [x] Create the dedicated GitHub repository and move this standalone tree into it.
-- [x] Add a reproducible wheel/sdist build workflow and upload build artifacts.\n- [ ] Publish a GitHub release with the verified artifacts.
+- [x] Add a reproducible wheel/sdist build workflow and upload build artifacts.
+- [ ] Publish a GitHub release with the verified artifacts.
 
 ## Phase 1 — API contract and correctness
 
@@ -18,7 +19,8 @@
 - [ ] Expand CSS escape and comma-group terminal coverage.
 - [x] Establish elementpath-backed XPath 2 parsing and baseline tests for functions, predicates, descendant axes, and empty results.
 - [ ] Audit XPath result ordering and the upstream Frostwork compatibility corpus.
-- [x] Define stable public exceptions and versioning rules.\n- [x] Add basic item validation, transform error reporting, and required/count checks.
+- [x] Define stable public exceptions and versioning rules.
+- [x] Add basic item validation, transform error reporting, and required/count checks.
 
 ## Phase 2 — Selector coverage
 
@@ -31,7 +33,8 @@
 
 - [x] Build versioned pure-Python wheels / source distributions, including the private Android dependency alias (never publish that alias to PyPI).
 - [ ] Validate installation on DroidPy Android 11 and Android 13 devices.
-- [x] Replace the duplicated APK-seeded Frostwork source with the pinned 0.3.1+android provider and pip-visible local metadata.\n- [ ] Verify the seeded provider on physical Android 11 and Android 13 devices.
+- [x] Replace the duplicated APK-seeded Frostwork source with the pinned 0.3.1+android provider and pip-visible local metadata.
+- [ ] Verify the seeded provider on physical Android 11 and Android 13 devices.
 - [ ] Preserve a fallback path for offline installation.
 - [x] Verify the w3lib 2.6.0 encoding and navigation integration against the real package in CI.
 - [ ] Verify Parsel integration end-to-end, including its lxml dependency and selector backend.
