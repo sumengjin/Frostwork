@@ -409,3 +409,25 @@ def test_encoding_prescan_ignores_template_noscript_and_xml_leading_space():
     assert declared_encoding(hidden) is None
     assert declared_encoding(b'  <?xml version="1.0" encoding="gbk"?>') is None
     assert declared_encoding(b'<?xml version="1.0" encoding="gbk"?>') == "GBK"
+
+
+
+@pytest.mark.parametrize(
+    ("tld", "expected"),
+    [
+        ("com", "windows-1252"), ("de", "windows-1252"), ("fr", "windows-1252"),
+        ("uk", "windows-1252"), ("br", "windows-1252"), ("in", "windows-1252"),
+        ("jp", "Shift_JIS"), ("cn", "GBK"), ("tw", "Big5"), ("hk", "Big5"),
+        ("kr", "EUC-KR"), ("ru", "windows-1251"), ("ua", "windows-1251"),
+        ("bg", "windows-1251"), ("rs", "windows-1251"), ("gr", "ISO-8859-7"),
+        ("cz", "windows-1250"), ("hu", "ISO-8859-2"), ("pl", "ISO-8859-2"),
+        ("il", "windows-1255"), ("th", "windows-874"), ("tr", "windows-1254"),
+        ("vn", "windows-1258"), ("lt", "windows-1257"), ("lv", "windows-1257"),
+        ("eg", "windows-1256"), ("ir", "windows-1256"), ("sa", "windows-1256"),
+        ("by", "windows-1251"),
+    ],
+)
+def test_valid_utf8_network_default_matches_supported_tld_table(tld, expected):
+    from frostwork.encoding import autodetect_encoding
+
+    assert autodetect_encoding("café".encode("utf-8"), url=f"https://example.{tld}/") == expected
