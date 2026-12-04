@@ -57,13 +57,13 @@ def _css_elements(root, selector: str):
 
 
 def _text_nodes(element, descendants: bool):
-    nodes = element.iter() if descendants else (element,)
-    for node in nodes:
-        if node.text:
-            yield node.text
-        for child in node:
-            if child.tail:
-                yield child.tail
+    if element.text:
+        yield element.text
+    for child in element:
+        if descendants:
+            yield from _text_nodes(child, True)
+        if child.tail:
+            yield child.tail
 
 
 def _attribute_values(element, name: str, descendants: bool):
