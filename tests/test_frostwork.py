@@ -148,13 +148,8 @@ def test_japanese_domain_and_replacement_encoding_fallback():
 
 
 def test_extract_non_strict_keeps_supported_fields_and_empty_unsupported_column():
-    from frostwork import extract
-
-    item = extract(
-        "<main><h1>Ready</h1></main>",
-        {"title": "h1::text", "unsupported": "a:hover"},
-        strict=False,
-    )
+    page = Page(strict=False).field("title", "h1::text").field("unsupported", "a:hover")
+    item = page.extract("<main><h1>Ready</h1></main>")
     assert item.to_dict() == {"title": "Ready", "unsupported": None}
     assert item.get_all("unsupported") == []
 
