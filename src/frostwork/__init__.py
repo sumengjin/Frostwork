@@ -11,7 +11,7 @@ from typing import NamedTuple
 from urllib.parse import urljoin
 import re
 
-__version__ = "0.2.2+android"
+__version__ = "0.2.3+android"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
@@ -369,15 +369,25 @@ class Page:
         self._fields.append((name, selector, syntax, "join", separator, map))
         return self
 
-    def extract(self, html, encoding=None, *, content_type=None, url=None):
+    def extract(self, html, encoding=None, *, content_type=None, url=None, strict=True):
+        """Extract all configured fields.
+
+        When strict is false, unsupported selectors produce an empty value for
+        that field instead of aborting extraction. Other errors still propagate.
+        """
         source = _decode(html, encoding, content_type, url)
         parser = _TreeParser()
         parser.feed(source)
         parser.close()
         values, raw = {}, {}
         for name, selector, syntax, mode, separator, mapper in self._fields:
-            found = _query(parser.root, selector, syntax)
-            raw[name] = found
+            try:
+                found = _query(parser.root, selector, syntax)
+            except UnsupportedSelector:
+                if strict:
+                    raise
+                found = []
+            raw[name] = list(found)
             if mode == "all":
                 value = list(found)
             elif mode == "join":
@@ -389,12 +399,14 @@ class Page:
 
 
 def extract(html, queries, encoding=None, *, content_type=None, url=None, strict=True):
-    """Compatibility helper for simple named selectors: {name: selector}."""
+    """Compatibility helper for simple named selectors: {name: selector}.
+
+    With strict=False, unsupported selectors leave an empty column while
+    supported fields continue to be extracted.
+    """
     page = Page()
     for name, selector in queries.items():
-        try:
-            page.field(name, selector)
-        except UnsupportedSelector:
-            if strict:
-                raise
-    return page.extract(html, encoding, content_type=content_type, url=url)
+        page.field(name, selector)
+    return page.extract(
+        html, encoding, content_type=content_type, url=url, strict=strict
+    )
