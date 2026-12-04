@@ -5,7 +5,7 @@
 - [x] Recover the pure-Python implementation from DroidPy.
 - [x] Recover the existing navigation and extraction tests.
 - [x] Establish an independent package layout and CI test entry point.
-- [ ] Create the dedicated GitHub repository and move this standalone tree into it.
+- [x] Create the dedicated GitHub repository and move this standalone tree into it.
 - [ ] Add a reproducible release workflow and publish the recovered baseline.
 
 ## Phase 1 — API contract and correctness
