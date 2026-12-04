@@ -192,19 +192,37 @@ def decode(body, label: str) -> str:
 
 
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
+    """Guess an undeclared legacy encoding after checking UTF-8 validity.
+
+    Browsers prefer UTF-8 whenever the byte stream is valid UTF-8. For invalid
+    streams, this fallback uses common country suffixes for East Asian legacy
+    encodings and Windows-1252 otherwise. It is not a universal charset detector.
+    """
     raw = bytes(body)
-    network_url = bool(url and re.match(r"^https?://", url, re.I))
-    host = ""
-    if network_url:
-        host = re.sub(r"^https?://", "", url, flags=re.I).split("/", 1)[0].split(":", 1)[0].lower()
-    japanese_domain = host.endswith(".jp")
     try:
         raw.decode("utf-8")
-        if network_url:
-            return "Shift_JIS" if japanese_domain else "windows-1252"
         return "UTF-8"
     except UnicodeDecodeError:
-        return "Shift_JIS" if japanese_domain else "windows-1252"
+        pass
+
+    host = ""
+    if url:
+        from urllib.parse import urlsplit
+
+        try:
+            host = (urlsplit(url).hostname or "").lower()
+        except ValueError:
+            host = ""
+    suffix = host.rsplit(".", 1)[-1] if "." in host else ""
+    regional = {
+        "jp": "Shift_JIS",
+        "cn": "GBK",
+        "sg": "GBK",
+        "kr": "EUC-KR",
+        "tw": "Big5",
+        "hk": "Big5",
+    }
+    return regional.get(suffix, "windows-1252")
 
 
 def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optional[str] = None,
