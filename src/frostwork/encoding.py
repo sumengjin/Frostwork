@@ -229,7 +229,7 @@ def decode(body, label: str) -> str:
         raise LookupError(f"unknown encoding: {label}")
     raw = bytes(body)
     if name == "replacement":
-        return "" if not raw else "\\ufffd"
+        return "" if not raw else "�"
     if name == "x-user-defined":
         return "".join(
             chr(byte) if byte < 128 else chr(0xF780 + byte - 128)
