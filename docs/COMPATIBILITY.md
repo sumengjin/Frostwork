@@ -20,7 +20,7 @@ This document describes the recovered 0.3.0+android baseline. It is intentionall
 | `Page.field(name, selector, syntax="css", map=None)` | Implemented |
 | `Page.field_all(...)` | Implemented |
 | `Page.field_join(..., separator="")` | Implemented |
-| `Item.get()`, `value()`, `get_all()`, `to_dict()` | Implemented |
+| `Item.get()`, `value()`, `get_all()`, `to_dict()`, `to_json()`, `empty_fields()`, `validate()` | Implemented subset |
 | `extract(html, queries, strict=True)` | Implemented; returns one list column per selector in query order |
 | `extract_grouped(html, queries, groups, ...)` | Implemented subset; container-scoped groups return `[group][row][subfield][value]` |
 | `Page.many()` / `Page.one()` | Implemented subset; nested subfields support first/all/join cardinality |
