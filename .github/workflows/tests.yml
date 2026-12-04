@@ -52,9 +52,9 @@ jobs:
       - run: python -m pip install -e ".[test]" wheel
       - run: python setup_android_alias.py
       - run: python -m pip install --no-deps dist/android-alias/frostwork-*.whl
-      - run: python -m pip install "Scrapy==2.20.0"
+      - run: python -m pip install "Scrapy==2.20.0" requests httpx beautifulsoup4
       - run: python -m pip check
-      - run: python -m pytest -q tests/test_scrapy_compat.py
+      - run: python -m pytest -q tests/test_scrapy_compat.py tests/test_crawler_stack.py
 
   droidpy-seed-compat:
     runs-on: ubuntu-latest
