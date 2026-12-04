@@ -245,3 +245,23 @@ def test_invalid_utf8_uses_conservative_region_fallbacks():
     body = bytes((0x82, 0xA0))
     assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
     assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
+
+
+
+def test_autodetect_supports_common_legacy_encodings_without_native_extensions():
+    from frostwork.encoding import autodetect_encoding, decode
+
+    japanese = "日本語のウェブページです。".encode("cp932")
+    assert autodetect_encoding(japanese, url="https://example.jp/") == "Shift_JIS"
+    assert decode(japanese, "Shift_JIS") == "日本語のウェブページです。"
+
+
+def test_detect_encoding_explain_reports_network_default_and_local_utf8():
+    from frostwork.encoding import detect_encoding
+
+    body = "<p>plain ascii</p>".encode()
+    assert detect_encoding(body, url="https://example.com/", explain=True) == (
+        "windows-1252",
+        "default",
+    )
+    assert detect_encoding(body, explain=True) == ("UTF-8", "utf8")
