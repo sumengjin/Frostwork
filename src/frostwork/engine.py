@@ -42,6 +42,8 @@ def _css_elements(root, selector: str):
     from cssselect2 import ElementWrapper, compile_selector_list
     from cssselect2.parser import SelectorError
 
+    if re.search(r":(?:hover|active|focus|visited|link|target|focus-within|focus-visible)\b", selector):
+        raise UnsupportedSelector("Dynamic browser-state pseudo-classes are unsupported")
     try:
         compiled = compile_selector_list(selector)
     except SelectorError as exc:
@@ -106,6 +108,8 @@ def _xpath_values(root, selector: str):
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
         raise UnsupportedSelector(str(exc)) from exc
+    if isinstance(results, (str, bytes)) or not hasattr(results, "__iter__"):
+        results = [results]
     values = []
     for result in results:
         if isinstance(result, ET.Element):
