@@ -320,7 +320,7 @@ def test_page_rejects_duplicate_field_names_and_unsupported_parser_mode():
     with pytest.raises(ValueError):
         page.field("name", "p::text")
     with pytest.raises(ValueError):
-        Page(parser="lxml")
+        Page(parser="unsupported")
 
 
 
