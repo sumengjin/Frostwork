@@ -6,7 +6,7 @@ from frostwork import Page, UnsupportedSelector, navigation
 
 
 def test_distribution_metadata():
-    assert version("droidpy-frostwork-compat") == "0.2.3+android"
+    assert version("droidpy-frostwork-compat") == "0.2.4+android"
 
 
 def test_navigation_base_and_refresh():
@@ -17,13 +17,13 @@ def test_navigation_base_and_refresh():
     assert nav.meta_refresh.url == "https://example.com/shop/sale"
 
 
-def test_navigation_shortest_refresh_and_noscript():
+def test_navigation_uses_first_refresh_and_ignores_noscript():
     html = """<noscript><meta http-equiv="refresh" content="0;url=/disabled"></noscript>
     <meta http-equiv="refresh" content="8;url=/later">
     <meta http-equiv="refresh" content="2;url=/first">
     <meta http-equiv="refresh" content="2;url=/tie">"""
     nav = navigation(html, "https://example.com/page")
-    assert nav.meta_refresh == (2.0, "https://example.com/tie")
+    assert nav.meta_refresh == (8.0, "https://example.com/later")
 
 
 def test_navigation_can_disable_base_and_refresh():
@@ -189,3 +189,56 @@ def test_unsupported_selector_in_non_strict_mode_does_not_hide_other_errors():
     item = page.extract("<p>ok</p>", strict=False)
     assert item.get("bad") is None
     assert item.get("good") == "ok"
+
+
+
+def test_navigation_first_empty_base_href_freezes_document_url():
+    html = '<base href=""><base href="/later/"><p>page</p>'
+    nav = navigation(html, "https://example.com/start")
+    assert nav.base_url == "https://example.com/start"
+
+
+def test_navigation_ignores_script_and_template_but_respects_scripting_flag():
+    html = """
+    <script><meta http-equiv="refresh" content="0;url=/script"></script>
+    <template><meta http-equiv="refresh" content="0;url=/template"></template>
+    <noscript><meta http-equiv="refresh" content="4;url=/noscript"></noscript>
+    <meta http-equiv="refresh" content="9;url=/real">
+    """
+    enabled = navigation(html, "https://example.com/page")
+    disabled = navigation(html, "https://example.com/page", scripting=False)
+    assert enabled.meta_refresh == (9.0, "https://example.com/real")
+    assert disabled.meta_refresh == (4.0, "https://example.com/noscript")
+
+
+def test_navigation_refresh_without_target_reloads_effective_base():
+    html = '<base href="/shop/"><meta http-equiv="refresh" content="0.9">'
+    nav = navigation(html, "https://example.com/start")
+    assert nav.meta_refresh == (0.0, "https://example.com/shop/")
+
+
+def test_navigation_ignores_base_inside_script_and_noscript():
+    html = """
+    <script><base href="/script/"></script>
+    <noscript><base href="/noscript/"></noscript>
+    <base href="/real/">
+    """
+    nav = navigation(html, "https://example.com/start")
+    assert nav.base_url == "https://example.com/real/"
+
+
+def test_valid_utf8_is_never_reclassified_by_url_region():
+    from frostwork.encoding import autodetect_encoding, detect_encoding
+
+    body = "東京 café".encode("utf-8")
+    assert autodetect_encoding(body, url="https://example.jp/") == "UTF-8"
+    assert autodetect_encoding(body, url="https://example.com/") == "UTF-8"
+    assert detect_encoding(body, url="https://example.jp/") == "UTF-8"
+
+
+def test_invalid_utf8_uses_conservative_region_fallbacks():
+    from frostwork.encoding import autodetect_encoding
+
+    body = bytes((0x82, 0xA0))
+    assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
+    assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
