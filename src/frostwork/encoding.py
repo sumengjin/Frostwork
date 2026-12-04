@@ -194,7 +194,7 @@ def decode(body, label: str) -> str:
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
     """Guess an undeclared legacy encoding after checking UTF-8 validity.
 
-    Browsers prefer UTF-8 whenever the byte stream is valid UTF-8. For invalid
+    For valid UTF-8, HTTP(S) documents use a URL/TLD default; local or URL-less documents use UTF-8. For invalid
     streams, this fallback uses common country suffixes for East Asian legacy
     encodings and Windows-1252 otherwise. It is not a universal charset detector.
     """
