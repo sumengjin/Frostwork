@@ -18,13 +18,13 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 
 | Package | Status | Remaining work |
 |---|---|---|
-| `w3lib 2.6.0` | CI integration tested | Expand encoding and URL helper coverage beyond the current public call paths |
+| `w3lib 2.6.0` | CI-tested with both the local wheel alias and the exact DroidPy asset seed; pip resolver does not fetch upstream Rust Frostwork | Expand encoding and URL helper coverage beyond the current public call paths |
 | `Parsel` | CI integration tested through Scrapy 2.20.0 on Linux | Android use depends on Termux's native `python-lxml` package; full on-device validation remains pending |
 | `Scrapy` | CI smoke test passed with Scrapy 2.20.0, Parsel, w3lib 2.6.0, and lxml | Android use still depends on Termux native packages for lxml, Twisted, cryptography, and other platform-sensitive components |
 | `BeautifulSoup4` | Independent pure-Python path | Not a Frostwork dependency; test in DroidPy's package matrix |
 | `selectolax` | Not in the pure-Python baseline | Rust-backed parser; use html5lib/cssselect2/elementpath alternatives |
 
-A green Frostwork test suite does not imply that all of these packages work. Each package needs an install test, import test, API smoke test, and at least one functional integration test on Android ARM64.
+A green Frostwork test suite does not imply that all of these packages work. Linux CI now covers w3lib 2.6.0 and a Scrapy 2.20.0 / Parsel / lxml integration path. Android ARM64 still needs a device-level run against Termux's prebuilt native dependencies.
 
 ## DroidPy's 80% compatibility measurement
 
