@@ -97,13 +97,13 @@ def _css_values(root, selector: str):
 
 def _xpath_values(root, selector: str):
     import elementpath
-    from elementpath import XPath1Parser
+    from elementpath import XPath2Parser
 
     expression = selector.strip()
     if not expression.startswith(("/", "./", "../", "normalize-space(")):
         raise UnsupportedSelector("XPath must be an absolute or explicit relative path")
     try:
-        results = elementpath.select(root, expression, parser=XPath1Parser)
+        results = elementpath.select(root, expression, parser=XPath2Parser)
     except Exception as exc:
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
@@ -143,7 +143,7 @@ def validate_selector(selector, syntax=None):
         from elementpath import XPath1Parser
 
         try:
-            XPath1Parser().parse(value)
+            XPath2Parser().parse(value)
         except Exception as exc:
             raise UnsupportedSelector(str(exc)) from exc
     return value, mode
