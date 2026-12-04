@@ -39,6 +39,7 @@ This document describes the recovered 0.3.0+android baseline. It is intentionall
 - Full browser/upstream CSS parity, pseudo-element semantics beyond `::text`/`::attr`, and all CSS escaping edge cases.
 - Exact upstream XPath support matrix and all namespace/extension edge cases.
 - Exact Chrome/Firefox tree-construction parity for malformed markup; html5lib provides a standards-based pure-Python baseline.
+- The optional lxml parser mode requires an externally installed lxml package.
 - Complete WHATWG encoding sniffing and chardetng-identical detection.
 - Streaming extraction, parser performance parity, and full upstream Frostwork API parity.
 
@@ -52,4 +53,4 @@ The CI workflow installs the actual `w3lib==2.6.0` package on Python 3.11–3.14
 
 ## Runtime dependencies
 
-The runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`. They are pure-Python implementations with no Rust, Cargo, Maturin, lxml, C-extension, or platform-specific wheel requirement. `charset-normalizer` is a best-effort substitute for upstream chardetng when a document is neither declared nor valid UTF-8; rare detector decisions can differ.
+The default runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`. They are pure-Python implementations with no Rust, Cargo, Maturin, lxml, C-extension, or platform-specific wheel requirement. An optional `parser="lxml"` mode uses lxml when it is installed. `charset-normalizer` is a best-effort substitute for upstream chardetng when a document is neither declared nor valid UTF-8; rare detector decisions can differ.
