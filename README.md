@@ -19,7 +19,7 @@ The upstream Scrapy project already owns the PyPI distribution named `frostwork`
 
 ## Current status
 
-**Current version: 0.2.4+android — early compatibility implementation.**
+**Current version: 0.3.0+android — early compatibility implementation.**
 
 The CI suite tests Python 3.10–3.14 and runs integration checks against the real `w3lib 2.6.0` on Python 3.11–3.14.
 
