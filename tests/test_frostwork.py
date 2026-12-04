@@ -6,7 +6,7 @@ from frostwork import Page, UnsupportedSelector, navigation
 
 
 def test_distribution_metadata():
-    assert version("droidpy-frostwork-compat") == "0.2.2+android"
+    assert version("droidpy-frostwork-compat") == "0.2.3+android"
 
 
 def test_navigation_base_and_refresh():
@@ -144,3 +144,48 @@ def test_japanese_domain_and_replacement_encoding_fallback():
     assert decode(body, "Shift_JIS") == "あ"
     assert codec_name("iso-2022-kr") == "replacement"
     assert decode(b"not-empty", "iso-2022-kr") == "�"
+
+
+
+def test_extract_non_strict_keeps_supported_fields_and_empty_unsupported_column():
+    from frostwork import extract
+
+    item = extract(
+        "<main><h1>Ready</h1></main>",
+        {"title": "h1::text", "unsupported": "a:hover"},
+        strict=False,
+    )
+    assert item.to_dict() == {"title": "Ready", "unsupported": None}
+    assert item.get_all("unsupported") == []
+
+
+def test_page_non_strict_empty_values_follow_field_mode():
+    page = (
+        Page()
+        .field("one", "a:focus")
+        .field_all("many", "a:nth-child(2)")
+        .field_join("joined", "a + b")
+    )
+    item = page.extract("<main></main>", strict=False)
+    assert item.to_dict() == {"one": None, "many": [], "joined": ""}
+    assert item.get_all("one") == []
+    assert item.get_all("many") == []
+
+
+def test_html_parser_handles_comments_void_elements_and_entities():
+    html = """<main><!-- ignored --><img src='/cover.png'><p>Tom &amp; Jerry<br> café</p></main>"""
+    item = (
+        Page()
+        .field("text", "p::text")
+        .field("image", "img::attr(src)")
+        .extract(html)
+    )
+    assert item.get("text") == "Tom & Jerry café"
+    assert item.get("image") == "/cover.png"
+
+
+def test_unsupported_selector_in_non_strict_mode_does_not_hide_other_errors():
+    page = Page().field("bad", "a:hover").field("good", "p::text")
+    item = page.extract("<p>ok</p>", strict=False)
+    assert item.get("bad") is None
+    assert item.get("good") == "ok"
