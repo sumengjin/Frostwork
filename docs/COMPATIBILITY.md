@@ -1,17 +1,17 @@
 # Compatibility matrix
 
-This document describes the recovered 0.2.2+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
+This document describes the recovered 0.2.4+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
 
 ## Navigation
 
 | Capability | Status | Notes |
 |---|---|---|
 | `navigation(html, url, encoding=None, content_type=None, base_url=True, meta_refresh=True, scripting=True)` | Implemented subset | Returns `Navigation(base_url, meta_refresh)`. |
-| First usable `<base href>` | Implemented | Resolved with `urllib.parse.urljoin`. |
-| Meta refresh | Implemented subset | Selects the shortest delay; ties resolve to the later declaration. |
+| First `<base href>` element | Implemented subset | First href attribute freezes the base, including empty values; resolved with `urllib.parse.urljoin`. |
+| Meta refresh | Implemented subset | Selects the first applicable refresh in document order; template and script contents are ignored, and noscript behavior follows the scripting flag. |
 | Ignore refresh inside `noscript` when scripting is enabled | Implemented | Uses ancestor inspection. |
 | UTF-8 / UTF-16 BOM | Implemented | Decodes with replacement for invalid sequences. |
-| Explicit encoding / HTTP charset / basic meta charset | Implemented | Not the full browser encoding-sniffing algorithm. |
+| Explicit encoding / HTTP charset / basic meta charset | Implemented | Valid UTF-8 is preferred; invalid streams use a conservative region fallback, not a full browser detector. |
 
 ## Extraction
 
