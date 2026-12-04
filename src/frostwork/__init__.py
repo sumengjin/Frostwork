@@ -13,7 +13,7 @@ from typing import NamedTuple
 from urllib.parse import urljoin
 import re
 
-__version__ = "0.2.4+android"
+__version__ = "0.3.0+android"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
