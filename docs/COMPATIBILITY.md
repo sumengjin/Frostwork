@@ -44,3 +44,8 @@ Unsupported syntax should raise `UnsupportedSelector` where detected. If a const
 ## Real w3lib integration
 
 The CI workflow installs the actual `w3lib==2.6.0` package on Python 3.11–3.14 and exercises its public encoding and HTML-navigation call paths against this implementation. The project also builds a local-only distribution alias named `frostwork` so pip can satisfy w3lib's declared dependency inside DroidPy. This alias is not a public PyPI release and must never be published there.
+
+
+## Runtime dependencies
+
+The core remains free of Rust, Cargo, Maturin, C extensions, and platform-specific wheels. The only runtime dependency is `charset-normalizer`, used as a pure-Python best-effort substitute for upstream chardetng when a document is neither declared nor valid UTF-8. The detector is explicitly approximate and is tested against common legacy encodings.
