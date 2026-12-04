@@ -2,7 +2,7 @@
 
 **A pure-Python HTML navigation, encoding, and extraction compatibility layer for DroidPy's Android-first Python runtime.**
 
-Frostwork is being separated from DroidPy into an independently maintained Python project. The first recovered implementation is the DroidPy pure-Python compatibility layer originally added on 2026-11-25 and incrementally fixed through 2026-11-25. This repository preserves that implementation as the starting point; it does **not** claim full feature or performance parity with every upstream Frostwork release.
+Frostwork has been separated from DroidPy into an independently maintained Python project. The first recovered implementation is the DroidPy pure-Python compatibility layer originally added on 2026-11-25 and incrementally fixed through 2026-11-25. This repository preserves that implementation as the starting point; it does **not** claim full feature or performance parity with every upstream Frostwork release.
 
 ## Important package-name distinction
 
@@ -76,7 +76,16 @@ print(item.to_dict())
 
 DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy should consume a pinned Frostwork release or source revision rather than silently maintaining a second divergent copy.
 
-The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. The new CI now tests real `w3lib==2.6.0` against a private local distribution alias; DroidPy must still pin and ship the tested alias and dependencies together before changing its runtime install route.
+The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. The new CI tests real `w3lib==2.6.0` against a private local distribution alias. The build artifact contains both wheels; install them in this order inside DroidPy's isolated environment:
+
+```bash
+python -m pip install droidpy_frostwork_compat-0.3.0+android-py3-none-any.whl
+python -m pip install --no-deps frostwork-0.3.0+android-py3-none-any.whl
+python -m pip install --no-deps w3lib==2.6.0
+python -m pip check
+```
+
+The alias must be installed before w3lib so pip does not fetch the upstream Rust distribution. Keep this package and w3lib pinned together; do not publish the alias to PyPI.
 
 ## Development principles
 
