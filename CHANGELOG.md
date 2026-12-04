@@ -13,3 +13,12 @@
 - Fixes `strict=False` so unsupported selectors produce empty field values instead of being raised later during extraction.
 - Keeps supported fields available when another field uses an unsupported selector.
 - Adds regression coverage for non-strict field modes, HTML comments, void elements, and entity decoding.
+
+
+## 0.2.4+android — browser navigation and encoding corrections
+
+- Prefer valid UTF-8 regardless of the document URL; use conservative regional fallback only for invalid UTF-8.
+- Follow the first applicable meta refresh instead of choosing the shortest delay.
+- Respect the first base element with an href attribute, including an empty href.
+- Ignore script/template content and apply the scripting flag to noscript refresh content.
+- Add regression tests for navigation ordering, ignored elements, refresh reloads, and encoding fallback.
