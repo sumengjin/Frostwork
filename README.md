@@ -12,7 +12,7 @@ The upstream Scrapy project already owns the PyPI distribution named `frostwork`
 
 - Keep the core implementation pure Python and usable on Android ARM64 without Rust, Cargo, or Maturin.
 - Provide the `navigation()` result shape and behavior needed by the w3lib 2.6 integration path.
-- Provide a practical, explicit subset of HTML extraction through CSS selectors, XPath selectors, and named fields.
+- Provide a reusable extraction API with positional CSS/XPath columns, named Page fields, nested many/one groups, and schema checks.
 - Keep unsupported selector behavior explicit instead of silently returning misleading results.
 - Maintain a portable test suite that runs outside Android as well as in DroidPy's CI.
 - Evolve the API and compatibility matrix independently from the DroidPy application.
@@ -27,14 +27,17 @@ Implemented today:
 
 - `navigation()`: browser-oriented first base href and shortest-delay meta-refresh selection (later declaration wins ties).
 - UTF-8 / UTF-16 BOM handling, explicit encoding, HTTP content-type charset, meta charset fallback, and browser-oriented URL/TLD-aware autodetection with a pure-Python legacy detector.
-- `Page.field()`, `Page.field_all()`, and `Page.field_join()`.
+- `extract()` and `extract_grouped()` with ordered result columns.
+- `Page.field()`, `Page.field_all()`, `Page.field_join()`, `Page.many()`, and `Page.one()`.
+- `Page.check()` and `check()` for selector schema audits.
 - `Item.get()`, `Item.value()`, `Item.get_all()`, and `Item.to_dict()`.
-- Common CSS tag, id, class, attribute-presence and attribute-equality selectors; descendant and child combinators; `::text` and `::attr(name)`.
+- CSS selectors through `cssselect2`, including common structural pseudo-classes and attribute operators; `::text` and `::attr(name)` extensions.
+- XPath expressions through `elementpath`'s XPath 2.0 parser, with a pure-Python HTML5 tree built by `html5lib`.
 - A deliberately limited XPath subset for child/descendant paths, simple attribute predicates, terminal `/text()`, and `/@attribute`.
 - Explicit `UnsupportedSelector` errors for unsupported syntax.
 - `strict=False` extraction that preserves supported fields and returns empty values for unsupported selectors.
 
-Not yet implemented: complete CSS or XPath standards, HTML5 tree-construction parity, the full WHATWG encoding-sniffing algorithm, streaming parsing, every upstream Frostwork API, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
+Not yet implemented: full browser/upstream selector parity, upstream chardetng-equivalent encoding detection, lxml parser mode, full upstream Frostwork validation and web-poet APIs, streaming parsing, or native-parser performance. See [Compatibility](docs/COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
 
 ## Installation
 
@@ -45,7 +48,7 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-The implementation is pure Python; `charset-normalizer` is the only runtime dependency and provides a mobile-compatible fallback for legacy text encodings.
+The runtime dependencies are `html5lib`, `cssselect2`, `elementpath`, and `charset-normalizer`. They are Python implementations and do not require Rust, Cargo, Maturin, lxml, or platform-specific native wheels.
 
 ## Basic usage
 
@@ -73,11 +76,11 @@ print(item.to_dict())
 
 DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy should consume a pinned Frostwork release or source revision rather than silently maintaining a second divergent copy.
 
-The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. That workaround remains a separate deployment choice; it does not replace the goal of developing Frostwork independently.
+The external Termux Bridge previously used the conservative `w3lib<2.6` installation route. The new CI now tests real `w3lib==2.6.0` against a private local distribution alias; DroidPy must still pin and ship the tested alias and dependencies together before changing its runtime install route.
 
 ## Development principles
 
-1. Keep the runtime dependency-free unless a dependency is demonstrably Android-compatible.
+1. Keep runtime dependencies pure Python or demonstrably Android-compatible.
 2. Do not add Rust/native build requirements to the Android baseline.
 3. Add tests before expanding selector or navigation behavior.
 4. Document unsupported behavior and compatibility boundaries.
