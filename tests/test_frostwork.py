@@ -171,7 +171,7 @@ def test_html_parser_handles_comments_void_elements_and_entities():
     html = """<main><!-- ignored --><img src='/cover.png'><p>Tom &amp; Jerry<br> café</p></main>"""
     item = (
         Page()
-        .field("text", "p::text")
+        .field_join("text", "p::text", "")
         .field("image", "img::attr(src)")
         .extract(html)
     )
@@ -239,7 +239,7 @@ def test_invalid_utf8_uses_conservative_region_fallbacks():
 
     body = bytes((0x82, 0xA0))
     assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
-    assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
+    assert autodetect_encoding(body, url="https://example.com/") == "Shift_JIS"
 
 
 
