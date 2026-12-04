@@ -30,6 +30,8 @@ _LABELS = {
     "utf-16-be": "UTF-16BE",
     "shift_jis": "Shift_JIS",
     "shift-jis": "Shift_JIS",
+    "cp932": "Shift_JIS",
+    "ms-kanji": "Shift_JIS",
     "sjis": "Shift_JIS",
     "windows-31j": "Shift_JIS",
     "x-sjis": "Shift_JIS",
@@ -43,6 +45,15 @@ _LABELS = {
     "big5-hkscs": "Big5",
     "euc-kr": "EUC-KR",
     "euc_kr": "EUC-KR",
+    "cp949": "EUC-KR",
+    "cp874": "windows-874",
+    "cp866": "IBM866",
+    "big5hkscs": "Big5",
+    "mac-roman": "macintosh",
+    "gb18030": "gb18030",
+    "iso-2022-jp": "ISO-2022-JP",
+    "iso-8859-8-i": "ISO-8859-8-I",
+    "iso8859-8-i": "ISO-8859-8-I",
     "iso-8859-2": "ISO-8859-2",
     "iso8859-2": "ISO-8859-2",
     "iso-8859-5": "ISO-8859-5",
@@ -82,6 +93,9 @@ _CODECS = {
     "Big5": "big5hkscs",
     "EUC-KR": "cp949",
     "IBM866": "cp866",
+    "gb18030": "gb18030",
+    "ISO-2022-JP": "iso2022_jp",
+    "ISO-8859-8-I": "iso8859-8",
     "macintosh": "mac_roman",
     "x-mac-cyrillic": "mac_cyrillic",
     "windows-874": "cp874",
@@ -192,12 +206,7 @@ def decode(body, label: str) -> str:
 
 
 def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
-    """Guess an undeclared legacy encoding after checking UTF-8 validity.
-
-    For valid UTF-8, HTTP(S) documents use a URL/TLD default; local or URL-less documents use UTF-8. For invalid
-    streams, this fallback uses common country suffixes for East Asian legacy
-    encodings and Windows-1252 otherwise. It is not a universal charset detector.
-    """
+    """Guess an undeclared encoding using URL defaults and a pure-Python detector."""
     raw = bytes(body)
     try:
         raw.decode("utf-8")
@@ -244,8 +253,18 @@ def autodetect_encoding(body, *, url: Optional[str] = None) -> str:
             return defaults.get(suffix, "windows-1252")
         return "UTF-8"
 
-    # The full upstream implementation uses chardetng. Keep this fallback dependency-free
-    # until a pure-Python detector is selected and tested.
+    # charset-normalizer is pure Python and covers common legacy encodings. It
+    # is a best-effort substitute for upstream's chardetng implementation.
+    try:
+        from charset_normalizer import from_bytes
+
+        match = from_bytes(raw).best()
+        if match is not None:
+            label = resolve_label(match.encoding)
+            if label and label not in ("UTF-8", "replacement"):
+                return label
+    except (ImportError, LookupError, ValueError):
+        pass
     return defaults.get(suffix, "windows-1252")
 
 
@@ -264,9 +283,21 @@ def detect_encoding(html, encoding: Optional[str] = None, *, content_type: Optio
             result, source = _charset(content_type), "content-type"
         else:
             result = declared_encoding(raw)
-            source = "meta" if result else "autodetect"
-            if result is None:
+            if result is not None:
+                xml_match = re.match(r"""^<\?xml\s+[^>]*encoding\s*=\s*['"]([^'"]+)['"]""", raw[:1024].decode("latin-1"), re.I)
+                source = "xml-declaration" if xml_match else "meta"
+            else:
                 result = autodetect_encoding(raw, url=url)
+                try:
+                    from urllib.parse import urlsplit
+
+                    scheme = urlsplit(url).scheme.lower() if url else ""
+                    raw.decode("utf-8")
+                    valid_utf8 = True
+                except (UnicodeDecodeError, ValueError):
+                    valid_utf8 = False
+                    scheme = ""
+                source = "default" if valid_utf8 and scheme in ("http", "https") else "utf8" if valid_utf8 else "autodetect"
     return (result, source) if explain else result
 
 
