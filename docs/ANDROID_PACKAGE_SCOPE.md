@@ -1,0 +1,33 @@
+# Android package scope
+
+Frostwork is the HTML navigation, character-encoding, and extraction compatibility provider. It is not a general replacement for Python's package manager or native ABI. The goal of 80% common-package compatibility belongs to the DroidPy runtime and must be measured against a declared package list on Android ARM64.
+
+## Frostwork's current dependency stack
+
+| Component | Role | Android baseline |
+|---|---|---|
+| `html5lib` | HTML5 tree construction | Pure Python |
+| `cssselect2` | CSS selector parsing and matching | Pure Python |
+| `elementpath` | XPath evaluation | Pure Python |
+| `charset-normalizer` | Legacy encoding detection fallback | Pure Python |
+| `w3lib 2.6.0` | Real consumer integration target | CI-tested on CPython 3.11–3.14 using the local-only `frostwork` distribution alias |
+
+These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or Android-specific compiled wheels.
+
+## Adjacent crawler packages
+
+| Package | Status | Remaining work |
+|---|---|---|
+| `w3lib 2.6.0` | <badge>CI integration tested</badge> | Expand encoding and URL helper coverage beyond the current public call paths |
+| `Parsel` | Not yet compatible | Its public Selector API and lxml dependency need a dedicated adapter or replacement |
+| `Scrapy` | Not yet compatible | Depends on Parsel/lxml plus Twisted and other platform-sensitive components |
+| `BeautifulSoup4` | Independent pure-Python path | Not a Frostwork dependency; test in DroidPy's package matrix |
+| `selectolax` | Not in the pure-Python baseline | Rust-backed parser; use html5lib/cssselect2/elementpath alternatives |
+
+A green Frostwork test suite does not imply that all of these packages work. Each package needs an install test, import test, API smoke test, and at least one functional integration test on Android ARM64.
+
+## DroidPy's 80% compatibility measurement
+
+The 80% target must use a fixed, versioned list of commonly requested packages. Count a package as compatible only when it installs from the configured Termux/PyPI sources, imports successfully, and passes its core smoke tests on the supported Android/Python matrix. A package that installs but cannot import or execute its main API does not count.
+
+Frostwork contributes the web-scraping and HTML extraction layer. DroidPy's runtime package manager remains responsible for Termux native packages, prebuilt ARM64 wheels, ABI/Python-version matching, and pure-Python alternatives for packages that otherwise require unsupported native builds.
