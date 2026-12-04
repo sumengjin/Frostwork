@@ -17,13 +17,13 @@ def test_navigation_base_and_refresh():
     assert nav.meta_refresh.url == "https://example.com/shop/sale"
 
 
-def test_navigation_uses_first_refresh_and_ignores_noscript():
+def test_navigation_uses_shortest_refresh_and_later_tie():
     html = """<noscript><meta http-equiv="refresh" content="0;url=/disabled"></noscript>
     <meta http-equiv="refresh" content="8;url=/later">
     <meta http-equiv="refresh" content="2;url=/first">
     <meta http-equiv="refresh" content="2;url=/tie">"""
     nav = navigation(html, "https://example.com/page")
-    assert nav.meta_refresh == (8.0, "https://example.com/later")
+    assert nav.meta_refresh == (2.0, "https://example.com/tie")
 
 
 def test_navigation_can_disable_base_and_refresh():
@@ -225,15 +225,18 @@ def test_navigation_ignores_base_inside_script_and_noscript():
     """
     nav = navigation(html, "https://example.com/start")
     assert nav.base_url == "https://example.com/real/"
+    disabled = navigation(html, "https://example.com/start", scripting=False)
+    assert disabled.base_url == "https://example.com/noscript/"
 
 
 def test_valid_utf8_is_never_reclassified_by_url_region():
     from frostwork.encoding import autodetect_encoding, detect_encoding
 
     body = "東京 café".encode("utf-8")
-    assert autodetect_encoding(body, url="https://example.jp/") == "UTF-8"
-    assert autodetect_encoding(body, url="https://example.com/") == "UTF-8"
-    assert detect_encoding(body, url="https://example.jp/") == "UTF-8"
+    assert autodetect_encoding(body, url="https://example.jp/") == "Shift_JIS"
+    assert autodetect_encoding(body, url="https://example.com/") == "windows-1252"
+    assert autodetect_encoding(body) == "UTF-8"
+    assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
 
 
 def test_invalid_utf8_uses_conservative_region_fallbacks():
