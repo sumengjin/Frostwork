@@ -15,11 +15,12 @@ from . import UnsupportedSelector
 def parse_document(source: str):
     import html5lib
 
-    return html5lib.parse(
+    tree = html5lib.parse(
         source,
         treebuilder="etree",
         namespaceHTMLElements=False,
     )
+    return tree.getroot() if hasattr(tree, "getroot") else tree
 
 
 def _split_extension(selector: str):
