@@ -14,15 +14,17 @@
 - [x] Add signature and return-shape tests for navigation edge cases.
 - [x] Add baseline regression cases for comments, void elements, and entity decoding.
 - [ ] Expand malformed HTML, nested elements, and script/style regression coverage.
-- [ ] Add CSS parser tests for whitespace, quoted attributes, escaping, and invalid syntax.
-- [ ] Add XPath tests for absolute vs relative paths, descendant axes, predicates, and empty results.
+- [x] Establish cssselect2-backed CSS parsing and baseline tests for structural pseudo-classes, attributes, and invalid syntax.
+- [ ] Expand CSS escape and comma-group terminal coverage.
+- [x] Establish elementpath-backed XPath 2 parsing and baseline tests for functions, predicates, descendant axes, and empty results.
+- [ ] Audit XPath result ordering and the upstream Frostwork compatibility corpus.
 - [ ] Define stable public exceptions and versioning rules.
 
 ## Phase 2 — Selector coverage
 
-- [ ] Expand CSS support incrementally with a documented compatibility matrix.
+- [ ] Expand CSS support incrementally against upstream Frostwork's compatibility corpus.
 - [ ] Expand XPath support only where it can be tested reliably without native dependencies.
-- [ ] Add parser behavior tests for common crawler pages.
+- [ ] Add parser behavior tests for common crawler pages and malformed HTML fixtures.
 - [ ] Keep unsupported syntax explicit.
 
 ## Phase 3 — Android integration
