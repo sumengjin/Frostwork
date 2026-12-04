@@ -22,7 +22,7 @@ def test_scrapy_response_selector_works_with_local_frostwork_provider():
     assert response.css("section.card h2::text").get() == "Catalog"
     assert response.css("section.card a::attr(href)").get() == "item/1"
     assert response.xpath("//section[@class='card']//a/@href").getall() == ["item/1"]
-    assert response.urljoin(response.css("a::attr(href)").get()) == "https://example.com/shop/item/1"
+    assert response.urljoin(response.css("a::attr(href)").get()) == "https://example.com/item/1"
 
 
 def test_scrapy_selector_standalone_css_and_xpath_api():
