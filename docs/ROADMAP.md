@@ -26,11 +26,11 @@
 
 ## Phase 3 — Android integration
 
-- [ ] Publish versioned pure-Python wheels / source distributions.
+- [ ] Build versioned pure-Python wheels / source distributions, including the private Android dependency alias (never publish that alias to PyPI).
 - [ ] Validate installation on DroidPy Android 11 and Android 13 devices.
 - [ ] Replace the duplicated APK-seeded source with a pinned package release.
 - [ ] Preserve a fallback path for offline installation.
-- [ ] Verify the w3lib 2.6+ / Parsel integration end-to-end.
+- [x] Verify the w3lib 2.6.0 encoding and navigation integration against the real package in CI.\n- [ ] Verify Parsel integration end-to-end, including its lxml dependency and selector backend.
 
 ## Non-goals for the Android baseline
 
