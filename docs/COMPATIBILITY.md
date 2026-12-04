@@ -25,6 +25,7 @@ This document describes the recovered 0.3.0+android baseline. It is intentionall
 | `extract_grouped(html, queries, groups, ...)` | Implemented subset; container-scoped groups return `[group][row][subfield][value]` |
 | `Page.many()` / `Page.one()` | Implemented subset; nested subfields support first/all/join cardinality |
 | `Page.check()` / `check()` | Implemented subset; compile-time selector audit without scanning HTML |
+| `Page.extract_response()` / `extract_with_navigation()` | Implemented subset |
 | CSS selectors | Implemented through `cssselect2`; common Selectors 4 syntax is supported, with explicit dynamic-state pseudo-class exclusions |
 | CSS attribute presence, equality, and cssselect2-supported operators | Implemented subset |
 | CSS descendant, child, sibling, groups, and structural pseudo-classes | Implemented subset |
