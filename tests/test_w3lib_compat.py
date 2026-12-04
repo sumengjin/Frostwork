@@ -14,7 +14,7 @@ from w3lib.html import get_base_url, get_meta_refresh
 
 
 def test_w3lib_dependency_resolves_to_android_compat_distribution():
-    assert importlib.metadata.version("frostwork") == "0.3.0+android"
+    assert importlib.metadata.version("frostwork") == "0.3.1+android"
 
 
 def test_w3lib_valid_utf8_network_detection_uses_domain_default():
