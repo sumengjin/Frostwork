@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-This document describes the recovered 0.2.4+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
+This document describes the recovered 0.3.0+android baseline. It is intentionally conservative: passing the listed tests does not imply standards-complete browser parsing.
 
 ## Navigation
 
@@ -11,7 +11,7 @@ This document describes the recovered 0.2.4+android baseline. It is intentionall
 | Meta refresh | Implemented subset | Selects the shortest delay; ties resolve to the later declaration. Template and script contents are ignored, and noscript behavior follows the scripting flag. |
 | Ignore refresh inside `noscript` when scripting is enabled | Implemented | Uses ancestor inspection. |
 | UTF-8 / UTF-16 BOM | Implemented | Decodes with replacement for invalid sequences. |
-| Explicit encoding / HTTP charset / basic meta charset | Implemented | Valid UTF-8 is preferred; invalid streams use a conservative region fallback, not a full browser detector. |
+| Explicit encoding / HTTP charset / basic meta charset | Implemented | Valid UTF-8 network responses use a URL/TLD default; local or URL-less documents use UTF-8. Invalid streams use charset-normalizer as an approximate fallback. |
 
 ## Extraction
 
