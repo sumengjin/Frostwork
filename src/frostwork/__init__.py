@@ -7,6 +7,7 @@ It does not claim streaming-parser performance or full selector parity.
 from __future__ import annotations
 
 from html.parser import HTMLParser
+from dataclasses import dataclass
 import json
 from typing import NamedTuple
 from urllib.parse import urljoin
