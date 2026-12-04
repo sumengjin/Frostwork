@@ -431,3 +431,34 @@ def test_valid_utf8_network_default_matches_supported_tld_table(tld, expected):
     from frostwork.encoding import autodetect_encoding
 
     assert autodetect_encoding("café".encode("utf-8"), url=f"https://example.{tld}/") == expected
+
+
+
+@pytest.mark.parametrize(
+    ("declaration", "expected"),
+    [
+        (b'<meta data-http-equiv="content-type" content="text/html; charset=big5">', None),
+        (b'<meta http-equiv="refresh" content="0;url=/x?charset=big5">', None),
+        (b'<meta http-equiv="content-type" content="text/html" data-note="charset=big5">', None),
+        (b'<meta http-equiv="Content-Type" content="text/html; charset=windows-1252" title="a>b">', "windows-1252"),
+        (b"<meta charset\n=\nwindows-1252>", "windows-1252"),
+        (b"<!-- <meta charset=big5> -->", None),
+        (b'<meta content="text/html; charset=big5">', None),
+        (b'<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">', "windows-1252"),
+        (b"<meta charset=utf-8>", "UTF-8"),
+    ],
+)
+def test_html_meta_encoding_prescan_uses_real_attributes_only(declaration, expected):
+    from frostwork.encoding import declared_encoding
+
+    assert declared_encoding(declaration) == expected
+
+
+def test_xml_declaration_precedes_later_meta_and_content_type():
+    from frostwork.encoding import detect_encoding
+
+    html = b'<?xml version="1.0" encoding="windows-1252"?><html><head><meta charset="utf-8"></head><body>caf\xe9</body></html>'
+    assert detect_encoding(html, content_type="text/html; charset=utf-8", explain=True) == (
+        "windows-1252",
+        "xml-declaration",
+    )
