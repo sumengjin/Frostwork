@@ -72,6 +72,18 @@ item = (
 print(item.to_dict())
 ```
 
+## Official Android CPython direction
+
+The long-term DroidPy runtime target is the official CPython Android `aarch64-linux-android` distribution, initially pinned to a Python 3.14 maintenance release. The official Android package is an embeddable runtime loaded by the Android app through JNI; it is not a drop-in Termux `python` executable. DroidPy will migrate in stages and keep its Termux shell/PTY separate from the Python engine during the transition.
+
+Frostwork has two distinct responsibilities:
+- Maintain this standalone pure-Python HTML navigation, encoding and extraction compatibility package.
+- Develop the planned Android ARM64 wheel/shared-library build and compatibility backend for the exact official CPython Android ABI.
+
+DroidPy alone owns the package marketplace, pip/PyPI resolver, install/update/uninstall lifecycle, runtime selection and user-facing storage controls. Frostwork supplies tested compatibility metadata and build artifacts; it does not become a second package manager.
+
+See [Official CPython Android backend](docs/ANDROID_CPYTHON_BACKEND.md) and [Android package scope](docs/ANDROID_PACKAGE_SCOPE.md).
+
 ## Android / DroidPy integration
 
 DroidPy originally seeded this module into its embedded Termux Python user path and included distribution metadata so Python package tooling could discover it. The standalone project is now the source of truth for future Frostwork development. DroidPy 2.0 now seeds the pinned 0.3.1+android source and local distribution metadata into its runtime import path. CI verifies that pip recognizes this exact asset seed, installs w3lib 2.6.0 without pulling the upstream Rust package, and successfully exercises the w3lib HTML helpers.

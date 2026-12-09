@@ -38,6 +38,21 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 
 A green Frostwork test suite does not imply that all of these packages work. Linux CI now covers w3lib 2.6.0, Scrapy 2.20.0 / Parsel / lxml, requests, httpx, BeautifulSoup, aiohttp, cloudscraper, fake-useragent, feedparser, curl-cffi, Selectolax/Lexbor, Trafilatura, Jinja2, Bottle, websockets, Starlette, PyJWT, grpcio, and Brotli smoke paths. Android ARM64 still needs a device-level run against Termux's prebuilt native dependencies.
 
+## Future official CPython Android runtime
+
+The long-term DroidPy baseline is the official CPython Android embeddable distribution for `aarch64-linux-android`, initially Python 3.14.x. This is a separate ABI from Termux Python even though both target ARM64 Android.
+
+- Android CPython is embedded through `libpython3.x.so` and JNI; do not assume a standalone `python` executable or Termux-style prefix semantics.
+- Build and publish Android wheels using tags such as `android_29_arm64_v8a`, with the minimum API chosen to match the declared DroidPy support floor.
+- Native extensions must match the exact CPython version/SOABI, link against the corresponding `libpython`, and depend only on Android/Bionic-compatible system libraries.
+- Do not install Termux-native `.so` files into the official runtime unless ABI inspection and actual import/API tests prove compatibility.
+- Keep the current Termux package mapping as a legacy lane during migration; it must not be used as proof that a wheel supports official CPython Android.
+- Use the official CPython Android testbed and emulator for integration tests. An x86_64 emulator result is not an ARM64 physical-device result.
+
+Frostwork's pure-Python navigation/encoding/extraction package remains usable across both lanes. Its future native wheel backend must build against the official CPython Android ABI and emit an explicit compatibility manifest. DroidPy continues to own package installation, dependency resolution, marketplace UI, and storage lifecycle.
+
+See [Official CPython Android backend](ANDROID_CPYTHON_BACKEND.md) for the build contract.
+
 ## DroidPy's 80% compatibility measurement
 
 The 80% target must use a fixed, versioned list of commonly requested packages. Count a package as compatible only when it installs from the configured Termux/PyPI sources, imports successfully, and passes its core smoke tests on the supported Android/Python matrix. A package that installs but cannot import or execute its main API does not count.

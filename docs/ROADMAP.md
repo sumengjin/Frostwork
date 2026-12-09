@@ -60,6 +60,16 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 ## Phase 5 — Android native wheel and shared-library build system
 
+**Primary target: official CPython Android `aarch64-linux-android`, not the Termux Python ABI.** The current Termux-backed DroidPy environment remains a transitional compatibility target only. Keep Frostwork's own HTML extraction core pure Python; native compilation is a separate backend capability for packages that need it.
+
+## Phase 5 — Android native wheel and shared-library build system
+
+- [ ] Establish a pinned official CPython Android ARM64 baseline (Python patch version, SOABI, Android API level, NDK and compiler).
+- [ ] Build wheels tagged for the Android platform (for example `android_29_arm64_v8a` when the declared minimum API is 29); never rename or repack Linux/Termux wheels as Android wheels.
+- [ ] Link CPython extension modules against the matching official `libpython3.x.so` and validate their Bionic dependencies.
+- [ ] Test wheels using the official CPython Android testbed/emulator and separately record ARM64 physical-device verification.
+- [ ] Preserve a separately labeled Termux compatibility lane until DroidPy completes its runtime migration.
+
 - [ ] Add an Android ARM64 build backend that obtains source distributions when no compatible wheel exists; never attempt to convert an x86_64 binary wheel into ARM64 by renaming or repacking it.
 - [ ] Build native extensions from source with the matching Android/Termux toolchain and Python ABI, including C, C++, and Rust projects where their upstream build systems permit it.
 - [ ] Build or port compatible native dependencies as Android ARM64 shared libraries; use Bionic/Android APIs or explicit compatibility shims rather than assuming glibc binaries are loadable on Android.
