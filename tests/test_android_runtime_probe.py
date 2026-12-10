@@ -14,7 +14,11 @@ def fake_runtime(*, version=(3, 14, 11), machine="aarch64", target="android-29-a
         abiflags="",
     )
     values = {
-        "SOABI": soabi or f"cpython-{version[0]}{version[1]}-aarch64-linux-android",
+        "SOABI": (
+            f"cpython-{version[0]}{version[1]}-aarch64-linux-android"
+            if soabi is None
+            else soabi
+        ),
         "EXT_SUFFIX": f".cpython-{version[0]}{version[1]}-aarch64-linux-android.so",
         "LDLIBRARY": f"libpython{minor}.so",
         "MULTIARCH": "aarch64-linux-android",
