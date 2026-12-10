@@ -14,6 +14,15 @@ from tools.android_build.source_artifacts import (
 )
 
 
+class FakeResponse(io.BytesIO):
+    def __init__(self, payload: bytes, final_url: str):
+        super().__init__(payload)
+        self.final_url = final_url
+
+    def geturl(self):
+        return self.final_url
+
+
 def test_verify_sha256_accepts_exact_content(tmp_path):
     artifact = tmp_path / "source.tgz"
     artifact.write_bytes(b"pinned-source")
@@ -36,7 +45,7 @@ def test_download_verified_source_checks_hash_before_replacing_destination(tmp_p
     def opener(request: Request, timeout: int):
         assert request.full_url == "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz"
         assert timeout == 60
-        return io.BytesIO(payload)
+        return FakeResponse(payload, request.full_url)
 
     result = download_verified_source(
         "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz",
@@ -56,12 +65,22 @@ def test_download_verified_source_rejects_unapproved_host(tmp_path):
         )
 
 
+def test_download_verified_source_rejects_unapproved_redirect(tmp_path):
+    def opener(request: Request, timeout: int):
+        return FakeResponse(b"payload", "https://example.invalid/payload")
+
+    with pytest.raises(SourceArtifactError, match="redirected to an unapproved host"):
+        download_verified_source(
+            "https://github.com/source.tgz", "0" * 64, tmp_path / "source.tgz", opener=opener
+        )
+
+
 def test_download_verified_source_does_not_replace_existing_file_on_hash_failure(tmp_path):
     destination = tmp_path / "source.tgz"
     destination.write_bytes(b"old-good-cache")
 
     def opener(request: Request, timeout: int):
-        return io.BytesIO(b"bad-new-source")
+        return FakeResponse(b"bad-new-source", request.full_url)
 
     with pytest.raises(SourceArtifactError, match="SHA-256 mismatch"):
         download_verified_source(

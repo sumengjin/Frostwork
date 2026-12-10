@@ -16,7 +16,7 @@ class SourceArtifactError(ValueError):
     """Raised when a source archive fails provenance or extraction checks."""
 
 
-ALLOWED_SOURCE_HOSTS = {"www.python.org", "github.com"}
+ALLOWED_SOURCE_HOSTS = {"www.python.org", "github.com", "codeload.github.com"}
 
 
 def verify_sha256(path: str | Path, expected_sha256: str) -> str:
@@ -54,10 +54,14 @@ def download_verified_source(
     digest = hashlib.sha256()
     try:
         request = Request(url, headers={"User-Agent": "Frostwork-Android-Build/1"})
-        with opener(request, timeout=60) as response, temporary.open("wb") as output:
-            while chunk := response.read(1024 * 1024):
-                digest.update(chunk)
-                output.write(chunk)
+        with opener(request, timeout=60) as response:
+            final_url = urlsplit(response.geturl() if hasattr(response, "geturl") else url)
+            if final_url.scheme != "https" or final_url.hostname not in ALLOWED_SOURCE_HOSTS:
+                raise SourceArtifactError("source download redirected to an unapproved host")
+            with temporary.open("wb") as output:
+                while chunk := response.read(1024 * 1024):
+                    digest.update(chunk)
+                    output.write(chunk)
         actual = digest.hexdigest()
         if actual != expected_sha256:
             raise SourceArtifactError(
