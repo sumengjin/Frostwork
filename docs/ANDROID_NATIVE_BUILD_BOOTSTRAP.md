@@ -16,7 +16,7 @@ This repository's Phase 5 is a native extension build backend for Python package
 | Linker | LLD | LLD |
 | Rust target | aarch64-linux-android | aarch64-linux-android |
 
-Each runtime URL, archive name, SHA-256, and libpython name is pinned in its versioned lock under `toolchains/`. CI downloads both official archives, checks their digest, and verifies that the matching libpython is ELF64 AArch64. It does not extract either archive.
+Each runtime URL, archive name, SHA-256, and libpython name is pinned in its versioned lock under `toolchains/`. CI downloads both official archives, checks their digest, verifies the matching libpython is ELF64 AArch64, then extracts each release package and runs the ABI probe through CPython's embedded Android testbed app on a managed emulator. The emulator probe is a separate gate from the static archive check and must pass before the actual SOABI/configuration is treated as known.
 
 ## ABI rules
 

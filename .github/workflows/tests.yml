@@ -128,6 +128,7 @@ jobs:
 
   android-native-baseline:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
