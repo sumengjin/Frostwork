@@ -67,8 +67,10 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 - [x] Pin the initial Android API 29 / `arm64-v8a` wheel target and NDK r30 LTS baseline.
 - [x] Verify each archive digest, safe archive paths, and version-matched libpython ELF64 AArch64 identity in CI.
 - [x] Define official-PyPI-first compatibility tiers and prohibit relabeling Linux or Termux wheels.
-- [ ] Run the exact-runtime probe in both versions and record actual SOABI, extension suffix, sysconfig platform, and compiler/linker flags.
-- [ ] Confirm both official runtimes in the Android testbed and on a physical ARM64 device.
+- [x] Run the exact-runtime probe inside both official Android CPython versions and record SOABI, extension suffix, sysconfig platform, Android API, and compiler/linker configuration in the managed Android testbed.
+- [ ] Confirm both official runtimes on a native ARM64 physical Android device.
+ 
+**Probe boundary:** the successful managed-testbed runs execute the ARM64-targeted Android test app through x86_64 emulator translation. The interpreter reports ARM64 SOABI/MULTIARCH/extension suffix, while `platform.machine()` and the sysconfig platform string reflect the translated x86_64 execution environment. The probe identifies the target architecture separately and passes its Android-runtime checks. The observed runtime build configuration exposes Android API 24 and NDK r27.3.13750724; these are facts about the tested CPython runtime, not a replacement for the separately pinned API 29 / NDK r30 wheel-build target. Physical ARM64 confirmation remains outstanding.
 
 ### Phase 5.2 — First native extension proof
 
