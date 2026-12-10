@@ -41,7 +41,7 @@ The first end-to-end wheel proof is complete for CPython 3.14.11 and 3.15.3 in t
 
 ## Remaining verification boundary
 
-1. The first ELF policy gate now checks ELF64/AArch64/ET_DYN identity, retained section headers, SONAME, DT_NEEDED path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X load segments, 16 KiB PT_LOAD alignment, and records undefined dynamic imports. A complete dependency-export resolver and physical-device loader check remain open.
+1. The first ELF policy gate parses the ELF64 binary header and program-header table directly, then checks AArch64/ET_DYN identity, retained section headers, SONAME, DT_NEEDED path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X load segments, 16 KiB PT_LOAD alignment, and records undefined dynamic imports. A complete dependency-export resolver and physical-device loader check remain open.
 2. Repeat the install/import/API test on a physical ARM64 device.
 3. Verify installation, upgrade, and uninstall through DroidPy's real pip/package-manager flow.
 4. Extend the builder to representative third-party C/C++ packages, then Rust/PyO3 packages, with reproducible dependency recipes.

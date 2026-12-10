@@ -80,9 +80,8 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
 
     try:
         report = audit_native_elf(
-            header=readelf_output("-h", "-W"),
+            elf_data=output.read_bytes(),
             dynamic=readelf_output("-d", "-W"),
-            program_headers=readelf_output("-l", "-W"),
             dynamic_symbols=readelf_output("--dyn-syms", "-W"),
             filename=output.name,
             expected_libpython=f"libpython{python_minor}.so",

@@ -6,10 +6,69 @@ Clang/LLD. It cannot be reliably inferred from an ELF file alone.
 from __future__ import annotations
 
 import re
+import struct
 
 
 class ElfAuditError(ValueError):
     """Raised when a native library violates Frostwork's Android ELF policy."""
+
+
+def _elf_layout(data: bytes, minimum_load_alignment: int) -> dict[str, object]:
+    if len(data) < 64 or data[:4] != b"\x7fELF":
+        raise ElfAuditError("native extension is not a valid ELF file")
+    if data[4] != 2:
+        raise ElfAuditError("native extension must be ELF64")
+    if data[5] != 1:
+        raise ElfAuditError("native extension must be little-endian")
+    if data[6] != 1:
+        raise ElfAuditError("unsupported ELF identification version")
+
+    e_type, e_machine = struct.unpack_from("<HH", data, 16)
+    if e_type != 3:
+        raise ElfAuditError("native extension must be an ELF shared object (ET_DYN)")
+    if e_machine != 183:
+        raise ElfAuditError("native extension is not ELF AArch64")
+
+    e_ehsize = struct.unpack_from("<H", data, 52)[0]
+    e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+    e_shentsize, e_shnum = struct.unpack_from("<HH", data, 58)
+    e_phoff = struct.unpack_from("<Q", data, 32)[0]
+    e_shoff = struct.unpack_from("<Q", data, 40)[0]
+
+    if e_ehsize != 64:
+        raise ElfAuditError("invalid ELF64 header size")
+    if e_shnum <= 0 or e_shoff <= 0 or e_shentsize != 64:
+        raise ElfAuditError("Android native libraries must retain ELF section headers")
+    if e_shoff + e_shentsize * e_shnum > len(data):
+        raise ElfAuditError("ELF section header table exceeds file bounds")
+    if e_phnum <= 0 or e_phoff <= 0 or e_phentsize != 56:
+        raise ElfAuditError("ELF program header table is missing or malformed")
+    if e_phoff + e_phentsize * e_phnum > len(data):
+        raise ElfAuditError("ELF program header table exceeds file bounds")
+
+    load_segments: list[dict[str, int]] = []
+    for index in range(e_phnum):
+        fields = struct.unpack_from("<IIQQQQQQ", data, e_phoff + index * e_phentsize)
+        p_type, p_flags, p_offset, _, _, p_filesz, p_memsz, p_align = fields
+        if p_type != 1:  # PT_LOAD
+            continue
+        if p_filesz > p_memsz or p_offset + p_filesz > len(data):
+            raise ElfAuditError("PT_LOAD segment exceeds file bounds")
+        if p_flags & 0x2 and p_flags & 0x1:
+            raise ElfAuditError("writable and executable PT_LOAD segments are forbidden")
+        if p_align < minimum_load_alignment:
+            raise ElfAuditError(
+                f"PT_LOAD alignment must be at least {minimum_load_alignment} bytes"
+            )
+        load_segments.append({"flags": p_flags, "alignment": p_align})
+
+    if not load_segments:
+        raise ElfAuditError("ELF file has no PT_LOAD segments")
+    return {
+        "load_segments": load_segments,
+        "minimum_load_alignment": min(item["alignment"] for item in load_segments),
+        "writable_executable_segments": 0,
+    }
 
 
 def _dynamic_values(output: str, tag: str) -> list[str]:
@@ -19,32 +78,6 @@ def _dynamic_values(output: str, tag: str) -> list[str]:
     return pattern.findall(output)
 
 
-def _load_segments(output: str) -> list[tuple[str, int]]:
-    segments: list[tuple[str, int]] = []
-    for line in output.splitlines():
-        fields = line.split()
-        if not fields or fields[0] != "LOAD":
-            continue
-        if len(fields) < 3:
-            raise ElfAuditError("malformed PT_LOAD program header")
-        try:
-            alignment = int(fields[-1], 0)
-        except ValueError as exc:
-            raise ElfAuditError("invalid PT_LOAD alignment") from exc
-
-        flag_tokens: list[str] = []
-        for field in reversed(fields[:-1]):
-            if re.fullmatch(r"[RWE]+", field):
-                flag_tokens.append(field)
-            else:
-                break
-        if not flag_tokens:
-            raise ElfAuditError("cannot parse PT_LOAD flags/alignment")
-        flags = "".join(reversed(flag_tokens))
-        segments.append((flags, alignment))
-    return segments
-
-
 def _undefined_symbols(output: str) -> list[str]:
     undefined: list[str] = []
     for line in output.splitlines():
@@ -52,26 +85,16 @@ def _undefined_symbols(output: str) -> list[str]:
         if "UND" not in fields:
             continue
         name = fields[-1] if fields else ""
-        if name and name != "0":
+        if name and name not in {"0", "UND"}:
             undefined.append(name)
     return sorted(set(undefined))
 
 
-def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
-                     dynamic_symbols: str, filename: str,
-                     expected_libpython: str, declared_android_api: int,
+def audit_native_elf(*, elf_data: bytes, dynamic: str, dynamic_symbols: str,
+                     filename: str, expected_libpython: str,
+                     declared_android_api: int,
                      minimum_load_alignment: int = 16384) -> dict[str, object]:
-    if "Class: ELF64" not in header:
-        raise ElfAuditError("native extension must be ELF64")
-    if "Data: 2's complement, little endian" not in header:
-        raise ElfAuditError("native extension must be little-endian")
-    if not re.search(r"Type:\s+DYN\b", header):
-        raise ElfAuditError("native extension must be an ELF shared object (ET_DYN)")
-    if not re.search(r"Machine:\s+AArch64\b", header):
-        raise ElfAuditError("native extension is not ELF AArch64")
-    section_count = re.search(r"Number of section headers:\s*(\d+)", header)
-    if not section_count or int(section_count.group(1)) <= 0:
-        raise ElfAuditError("Android native libraries must retain ELF section headers")
+    layout = _elf_layout(elf_data, minimum_load_alignment)
     if declared_android_api < 29:
         raise ElfAuditError("declared Android API is below Frostwork's API 29 baseline")
 
@@ -94,16 +117,6 @@ def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
             if entry and not (entry == "$ORIGIN" or entry.startswith("$ORIGIN/")):
                 raise ElfAuditError(f"DT_RUNPATH must be relocatable via $ORIGIN: {entry}")
 
-    segments = _load_segments(program_headers)
-    if not segments:
-        raise ElfAuditError("ELF file has no PT_LOAD segments")
-    if any("W" in flags and "E" in flags for flags, _ in segments):
-        raise ElfAuditError("writable and executable PT_LOAD segments are forbidden")
-    if any(alignment < minimum_load_alignment for _, alignment in segments):
-        raise ElfAuditError(
-            f"PT_LOAD alignment must be at least {minimum_load_alignment} bytes"
-        )
-
     if not dynamic_symbols.strip():
         raise ElfAuditError("dynamic symbol table inspection returned no output")
     undefined = _undefined_symbols(dynamic_symbols)
@@ -119,9 +132,9 @@ def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
         "rpath": [],
         "runpath": runpaths,
         "text_relocations": False,
-        "load_segments": len(segments),
-        "minimum_load_alignment": min(alignment for _, alignment in segments),
-        "writable_executable_segments": 0,
+        "load_segments": len(layout["load_segments"]),
+        "minimum_load_alignment": layout["minimum_load_alignment"],
+        "writable_executable_segments": layout["writable_executable_segments"],
         "undefined_dynamic_symbols": undefined,
         "undefined_dynamic_symbol_count": len(undefined),
         "declared_android_api": declared_android_api,

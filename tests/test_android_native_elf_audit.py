@@ -1,43 +1,41 @@
+import struct
+
 import pytest
 
 from tools.android_build.audit_native_elf import ElfAuditError, audit_native_elf
 
 
-def _fixtures(*, dynamic_extra="", header_extra="", program_extra=""):
-    header = """Class: ELF64
-Data: 2's complement, little endian
-Type: DYN (Shared object file)
-Machine: AArch64
-Start of section headers: 4096
-Number of section headers: 24
-""" + header_extra
+def _elf(*, flags=5, alignment=16384, section_count=1):
+    data = bytearray(184)
+    data[:4] = b"\x7fELF"
+    data[4:7] = bytes((2, 1, 1))
+    struct.pack_into(
+        "<HHIQQQIHHHHHH", data, 16,
+        3, 183, 1, 0, 64, 120, 0, 64, 56, 1, 64, section_count, 0,
+    )
+    struct.pack_into("<IIQQQQQQ", data, 64, 1, flags, 0, 0, 0, len(data), len(data), alignment)
+    return bytes(data)
+
+
+def _fixtures(*, dynamic_extra=""):
     dynamic = """ 0x000000000000000e (SONAME) Library soname: [frostwork_native_probe.cpython-314-aarch64-linux-android.so]
  0x0000000000000001 (NEEDED) Shared library: [libpython3.14.so]
  0x0000000000000001 (NEEDED) Shared library: [libc.so]
 """ + dynamic_extra
-    program = """  LOAD 0x000000 0x0000000000000000 0x0000000000000000 0x001000 0x001000 R 0x4000
-  LOAD 0x001000 0x0000000000004000 0x0000000000004000 0x001000 0x001000 R E 0x4000
-  LOAD 0x002000 0x0000000000008000 0x0000000000008000 0x001000 0x001000 RW 0x4000
-""" + program_extra
     symbols = """Symbol table '.dynsym' contains 3 entries:
    Num:    Value          Size Type    Bind   Vis      Ndx Name
      0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND
      1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND PyModule_Create2
      2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts
 """
-    return header, dynamic, program, symbols
+    return dynamic, symbols
 
 
-def _audit(dynamic_extra="", header_extra="", program_extra=""):
-    header, dynamic, program, symbols = _fixtures(
-        dynamic_extra=dynamic_extra,
-        header_extra=header_extra,
-        program_extra=program_extra,
-    )
+def _audit(dynamic_extra="", *, elf_data=None):
+    dynamic, symbols = _fixtures(dynamic_extra=dynamic_extra)
     return audit_native_elf(
-        header=header,
+        elf_data=elf_data if elf_data is not None else _elf(),
         dynamic=dynamic,
-        program_headers=program,
         dynamic_symbols=symbols,
         filename="frostwork_native_probe.cpython-314-aarch64-linux-android.so",
         expected_libpython="libpython3.14.so",
@@ -67,7 +65,7 @@ def test_audits_android_arm64_elf_and_reports_policy_facts():
 )
 def test_rejects_unsafe_dynamic_entries(dynamic_extra, message):
     with pytest.raises(ElfAuditError, match=message):
-        _audit(dynamic_extra=dynamic_extra)
+        _audit(dynamic_extra)
 
 
 def test_allows_relocatable_origin_runpath():
@@ -79,32 +77,34 @@ def test_allows_relocatable_origin_runpath():
 
 def test_rejects_writable_executable_load_segment():
     with pytest.raises(ElfAuditError, match="writable and executable"):
-        _audit(
-            program_extra="  LOAD 0x003000 0x000000000000c000 0x000000000000c000 0x001000 0x001000 RWE 0x4000\n"
-        )
+        _audit(elf_data=_elf(flags=7))
 
 
 def test_rejects_insufficient_load_alignment():
     with pytest.raises(ElfAuditError, match="alignment"):
-        _audit(
-            program_extra="  LOAD 0x003000 0x000000000000c000 0x000000000000c000 0x001000 0x001000 RW 0x1000\n"
-        )
+        _audit(elf_data=_elf(alignment=4096))
 
 
 def test_rejects_missing_section_headers():
     with pytest.raises(ElfAuditError, match="section headers"):
-        _audit(header_extra="Number of section headers: 0\n")
+        _audit(elf_data=_elf(section_count=0))
 
 
 def test_rejects_wrong_android_api_declaration():
-    header, dynamic, program, symbols = _fixtures()
+    dynamic, symbols = _fixtures()
     with pytest.raises(ElfAuditError, match="below Frostwork"):
         audit_native_elf(
-            header=header,
+            elf_data=_elf(),
             dynamic=dynamic,
-            program_headers=program,
             dynamic_symbols=symbols,
             filename="frostwork_native_probe.cpython-314-aarch64-linux-android.so",
             expected_libpython="libpython3.14.so",
             declared_android_api=24,
         )
+
+
+def test_rejects_non_aarch64_elf():
+    data = bytearray(_elf())
+    struct.pack_into("<H", data, 18, 62)
+    with pytest.raises(ElfAuditError, match="AArch64"):
+        _audit(elf_data=bytes(data))
