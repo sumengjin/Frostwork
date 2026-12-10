@@ -138,12 +138,14 @@ jobs:
             lock: "toolchains/android-arm64-cpython-3.14.json"
             archive: "python-3.14.11-aarch64-linux-android.tar.gz"
             extension-suffix: ".cpython-314-aarch64-linux-android.so"
+            platform-tag: "android_29_arm64_v8a"
             url: "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz"
           - python-minor: "3.15"
             python-version: "3.15"
             lock: "toolchains/android-arm64-cpython-3.15.json"
             archive: "python-3.15.3-aarch64-linux-android.tar.gz"
             extension-suffix: ".cpython-315-aarch64-linux-android.so"
+            platform-tag: "android_29_arm64_v8a"
             url: "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
     steps:
       - uses: actions/checkout@v4
@@ -196,17 +198,24 @@ jobs:
             --output-dir "$RUNNER_TEMP/native-site-packages"
           extension="$(find "$RUNNER_TEMP/native-site-packages" -maxdepth 1 -name 'frostwork_native_probe*.so' -print -quit)"
           test -n "$extension"
-          echo "NATIVE_EXTENSION=$extension" >> "$GITHUB_ENV"
-      - name: Probe runtime and import native extension inside Android
+          python -m tools.android_build.build_native_probe_wheel \
+            --extension "$extension" \
+            --python-minor "${{ matrix.python-minor }}" \
+            --platform-tag "${{ matrix.platform-tag }}" \
+            --output-dir "$RUNNER_TEMP/native-wheelhouse"
+          wheel="$(find "$RUNNER_TEMP/native-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$wheel"
+          echo "NATIVE_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Install Android wheel through pip and import native extension inside Android
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" \
             --probe tools/android_build/probe_runtime.py \
-            --native-extension "$NATIVE_EXTENSION"
+            --native-wheel "$NATIVE_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest and runtime-probe tests
-        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py
+        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py
 
   package:
     needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat, android-native-baseline]

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,7 @@ def build_probe_command(
     site_packages: str | Path,
     *,
     native_extension: bool = False,
+    native_wheel: str | Path | None = None,
 ) -> list[str]:
     """Build the official testbed invocation for runtime and optional C-extension probes."""
     probe_code = (
@@ -72,7 +74,28 @@ def build_probe_command(
         "print('FROSTWORK_ANDROID_RUNTIME_PROBE=' + json.dumps(result, sort_keys=True)); "
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
-    if native_extension:
+    if native_wheel is not None:
+        wheel_match = re.fullmatch(
+            r"frostwork_native_probe-0\.1\.0-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
+            Path(native_wheel).name,
+        )
+        if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
+            raise ProbeRunnerError(f"unexpected native wheel filename: {Path(native_wheel).name}")
+        wheel_python = wheel_match.group(1)
+        python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
+        wheel_platform = wheel_match.group(3)
+        probe_code += (
+            "import ensurepip; ensurepip.bootstrap(upgrade=True, default_pip=True); "
+            "import pip._internal.cli.main as pip_main; "
+            "pip_status = pip_main.main(['install', '--no-index', '--no-deps', "
+            "'--platform', " + repr(wheel_platform) + ", '--python-version', "
+            + repr(python_version) + ", '--implementation', 'cp', '--abi', "
+            + repr(wheel_python) + ", '--target', " + repr(str(site_packages))
+            + ", " + repr(str(native_wheel)) + "]); "
+            "assert pip_status == 0, f'pip install failed: {pip_status}'; "
+            "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
+        )
+    if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "
             "import frostwork_native_probe as native; "
@@ -97,6 +120,7 @@ def run_runtime_probe(
     python_executable: str | None = None,
     temp_dir: str | Path,
     native_extension_path: str | Path | None = None,
+    native_wheel_path: str | Path | None = None,
 ) -> None:
     """Run runtime and optional native-extension checks inside the Android testbed."""
     python_executable = python_executable or sys.executable
@@ -110,6 +134,8 @@ def run_runtime_probe(
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
+    if native_extension_path is not None and native_wheel_path is not None:
+        raise ProbeRunnerError("choose either --native-extension or --native-wheel, not both")
     if native_extension_path is not None:
         native_extension_path = Path(native_extension_path)
         if not native_extension_path.is_file():
@@ -120,7 +146,18 @@ def run_runtime_probe(
     command = build_probe_command(
         python_executable, release_root / "android.py", site_packages,
         native_extension=native_extension_path is not None,
+        native_wheel=(
+            site_packages / ".wheelhouse" / Path(native_wheel_path).name
+            if native_wheel_path is not None else None
+        ),
     )
+    if native_wheel_path is not None:
+        native_wheel_path = Path(native_wheel_path)
+        if not native_wheel_path.is_file() or native_wheel_path.suffix != ".whl":
+            raise ProbeRunnerError(f"native wheel does not exist or is not a wheel: {native_wheel_path}")
+        wheelhouse = site_packages / ".wheelhouse"
+        wheelhouse.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(native_wheel_path, wheelhouse / native_wheel_path.name)
     subprocess.run(command, cwd=release_root, check=True)
 
 
@@ -129,6 +166,7 @@ def main() -> int:
     parser.add_argument("--archive", required=True, help="Official python.org Android runtime tar.gz")
     parser.add_argument("--probe", required=True, help="Path to tools/android_build/probe_runtime.py")
     parser.add_argument("--native-extension", help="Optional ABI-tagged .so to import in the Android testbed")
+    parser.add_argument("--native-wheel", help="Optional Android wheel to install through pip in the Android testbed")
     args = parser.parse_args()
     if not Path(args.probe).is_file():
         parser.error(f"probe script does not exist: {args.probe}")
@@ -136,12 +174,17 @@ def main() -> int:
         parser.error(f"runtime archive does not exist: {args.archive}")
     if args.native_extension and not Path(args.native_extension).is_file():
         parser.error(f"native extension does not exist: {args.native_extension}")
+    if args.native_extension and args.native_wheel:
+        parser.error("choose either --native-extension or --native-wheel")
+    if args.native_wheel and not Path(args.native_wheel).is_file():
+        parser.error(f"native wheel does not exist: {args.native_wheel}")
     if not os.environ.get("ANDROID_HOME"):
         parser.error("ANDROID_HOME must point to the installed Android SDK")
     with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
         run_runtime_probe(
             args.archive, args.probe, temp_dir=temp,
             native_extension_path=args.native_extension,
+            native_wheel_path=args.native_wheel,
         )
     return 0
 

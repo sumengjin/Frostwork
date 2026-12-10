@@ -41,11 +41,18 @@ The first proof is now complete for CPython 3.14.11 and 3.15.3 in the managed te
 
 ## Remaining verification boundary
 
-1. Build a standards-compliant Android wheel with exact CPython ABI and PEP 738 platform tags.
-2. Audit wheel metadata/filename agreement, ELF architecture, SONAME, DT_NEEDED, RPATH/RUNPATH, and unresolved symbols.
-3. Install the wheel through pip in the official Android testbed, then import and exercise it.
-4. Repeat the install/import/API test on a physical ARM64 device.
-5. Verify installation, upgrade, and uninstall through DroidPy's real pip/package-manager flow.
-6. Extend the builder to representative third-party C/C++ packages, then Rust/PyO3 packages, with reproducible dependency recipes.
+1. Expand ELF auditing to RPATH/RUNPATH, dynamic dependencies, and unresolved-symbol policy.
+2. Repeat the install/import/API test on a physical ARM64 device.
+3. Verify installation, upgrade, and uninstall through DroidPy's real pip/package-manager flow.
+4. Extend the builder to representative third-party C/C++ packages, then Rust/PyO3 packages, with reproducible dependency recipes.
 
 The checked-in baselines remain marked not device verified until the physical-device gates pass.
+
+
+## Android wheel packaging and pip gate
+
+The native probe now has a dedicated PEP 427 wheel packager. It emits exact CPython ABI and Android platform tags (for example, `cp314-cp314-android_29_arm64_v8a`), includes METADATA/WHEEL/RECORD, uses SHA-256 RECORD entries, and validates archive paths, contents, filename/tag agreement, and recorded hashes/sizes before CI accepts it.
+
+The managed Android testbed receives the wheel in a separate wheelhouse and invokes pip from inside the Android interpreter with `--no-index --no-deps --target`. Because this managed testbed runs the ARM64-targeted app through x86_64 translation, the runner explicitly supplies the wheel's Android platform, CPython version, implementation, and ABI to pip. It then imports and exercises the installed extension. This is a real pip installation gate, distinct from direct-`.so` copying. If the runtime cannot bootstrap or execute pip, the job fails rather than silently treating file extraction as installation.
+
+This wheel proof remains deliberately narrow: it does not certify third-party package builds, physical ARM64 hardware, DroidPy's package manager, or full RPATH/RUNPATH/dynamic-symbol auditing.

@@ -72,3 +72,50 @@ def test_runtime_probe_command_checks_native_extension_when_requested():
     assert "import frostwork_native_probe as native" in command[9]
     assert "native_info['compile_minor'] == sys.version_info.minor" in command[9]
     assert "sysconfig.get_config_var('EXT_SUFFIX')" in command[9]
+
+
+
+def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
+    command = build_probe_command(
+        "python3",
+        "/tmp/cpython-android/android.py",
+        "/tmp/probe-site-packages",
+        native_wheel="/tmp/probe-site-packages/.wheelhouse/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "ensurepip.bootstrap" in code
+    assert "pip_main.main" in code
+    assert "'--platform', 'android_29_arm64_v8a'" in code
+    assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
+    assert "import frostwork_native_probe as native" in code
+
+
+
+def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
+    command = build_probe_command(
+        "python3",
+        "/tmp/cpython-android/android.py",
+        "/tmp/probe-site-packages",
+        native_wheel="/tmp/probe-site-packages/.wheelhouse/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "ensurepip.bootstrap" in code
+    assert "'--platform', 'android_29_arm64_v8a'" in code
+    assert "'--python-version', '3.14'" in code
+    assert "'--implementation', 'cp', '--abi', 'cp314'" in code
+    assert "'--target', '/tmp/probe-site-packages'" in code
+    assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
+    assert "import frostwork_native_probe as native" in code
+
+
+def test_runtime_probe_runner_rejects_unexpected_wheel_filename():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError
+
+    with pytest.raises(ProbeRunnerError, match="unexpected native wheel filename"):
+        build_probe_command(
+            "python3",
+            "/tmp/cpython-android/android.py",
+            "/tmp/probe-site-packages",
+            native_wheel="/tmp/not-a-valid-wheel.whl",
+        )
