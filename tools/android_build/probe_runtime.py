@@ -14,19 +14,12 @@ import sysconfig
 from typing import Any
 
 
-def _config(name: str) -> Any:
-    try:
-        return sysconfig.get_config_var(name)
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
 def collect_runtime_facts(
     *,
     sys_module: Any = sys,
     sysconfig_module: Any = sysconfig,
     platform_module: Any = platform,
-    expected_python: str = "3.14",
+    expected_python: str | None = None,
 ) -> dict[str, Any]:
     version_info = sys_module.version_info
     version = ".".join(str(part) for part in version_info[:3])
@@ -37,15 +30,17 @@ def collect_runtime_facts(
     soabi = sysconfig_module.get_config_var("SOABI")
     extension_suffix = sysconfig_module.get_config_var("EXT_SUFFIX")
     ldlibrary = sysconfig_module.get_config_var("LDLIBRARY")
+    runtime_minor = ".".join(version.split(".")[:2])
+    expected = expected_python or runtime_minor
 
     checks = {
         "cpython": implementation == "cpython",
-        "expected_python": version.startswith(expected_python + "."),
+        "expected_python": version.startswith(expected + "."),
         "android_platform": "android" in target_platform.lower(),
         "arm64": normalized_machine == "aarch64",
         "soabi_present": bool(soabi),
         "shared_extension_suffix": bool(extension_suffix) and str(extension_suffix).endswith(".so"),
-        "shared_libpython": bool(ldlibrary) and str(ldlibrary).startswith("libpython") and str(ldlibrary).endswith(".so"),
+        "shared_libpython": bool(ldlibrary) and str(ldlibrary).startswith(f"libpython{runtime_minor}") and str(ldlibrary).endswith(".so"),
     }
     errors = [name for name, passed in checks.items() if not passed]
 
@@ -77,7 +72,7 @@ def collect_runtime_facts(
             ),
         },
         "validation": {
-            "expected_python": expected_python,
+            "expected_python": expected,
             "checks": checks,
             "passed": not errors,
             "errors": errors,
@@ -88,7 +83,7 @@ def collect_runtime_facts(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--expected-python", default="3.14")
+    parser.add_argument("--expected-python", default=None)
     parser.add_argument(
         "--strict",
         action="store_true",

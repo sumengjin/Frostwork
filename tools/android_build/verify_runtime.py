@@ -1,4 +1,4 @@
-"""Verify the pinned official CPython Android runtime archive without extracting it."""
+"""Verify a pinned official CPython Android runtime archive without extracting it."""
 
 from __future__ import annotations
 
@@ -45,16 +45,20 @@ def validate_lock(lock: dict[str, Any]) -> None:
 
     cpython = lock.get("cpython", {})
     version = cpython.get("version", "")
-    if not re.fullmatch(r"3\.14\.\d+", version):
-        raise VerificationError("the initial baseline must pin a CPython 3.14 maintenance release")
+    match = re.fullmatch(r"(3\.\d+)\.\d+", version)
+    if not match:
+        raise VerificationError("CPython version must be a pinned 3.x maintenance release")
+    minor = match.group(1)
     if cpython.get("distribution") != "official-python.org-android-embeddable":
         raise VerificationError("only the official python.org Android runtime is accepted")
-    if not cpython.get("url", "").startswith("https://www.python.org/ftp/python/"):
-        raise VerificationError("CPython archive must come from python.org")
+    if cpython.get("archive") != f"python-{version}-aarch64-linux-android.tar.gz":
+        raise VerificationError("archive name must match the pinned CPython version")
+    if cpython.get("url") != f"https://www.python.org/ftp/python/{version}/{cpython.get('archive')}":
+        raise VerificationError("archive URL must match the pinned official python.org release")
     if not re.fullmatch(r"[0-9a-f]{64}", cpython.get("sha256", "")):
         raise VerificationError("CPython archive must have a pinned SHA-256")
-    if cpython.get("libpython") != "libpython3.14.so":
-        raise VerificationError("unexpected libpython name")
+    if cpython.get("libpython") != f"libpython{minor}.so":
+        raise VerificationError("libpython name must match the pinned CPython minor version")
     if "probe-from-exact-official-android-runtime" not in cpython.get("soabi_policy", ""):
         raise VerificationError("SOABI must be probed from the exact Android runtime")
 
