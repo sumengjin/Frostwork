@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .audit_native_elf import audit_native_elf
+from .audit_native_elf import ElfAuditError, audit_native_elf
 
 
 class NativeBuildError(RuntimeError):
@@ -19,21 +19,49 @@ def compiler_command(*, clang: Path, source: Path, output: Path,
                      python_minor: str, api: int) -> list[str]:
     major, minor = python_minor.split(".", 1)
     return [
-        str(clang),
-        f"--target=aarch64-linux-android{api}",
-        "-fPIC",
-        "-fvisibility=hidden",
-        "-shared",
-        "-Wl,--no-undefined",
-        "-Wl,-z,max-page-size=16384",
-        f"-Wl,-soname,{output.name}",
-        f"-I{include_dir}",
-        f"-L{lib_dir}",
-        str(source),
-        f"-lpython{major}.{minor}",
-        "-o",
-        str(output),
+        str(clang), f"--target=aarch64-linux-android{api}", "-fPIC",
+        "-fvisibility=hidden", "-shared", "-Wl,--no-undefined",
+        "-Wl,-z,max-page-size=16384", f"-Wl,-soname,{output.name}",
+        f"-I{include_dir}", f"-L{lib_dir}", str(source),
+        f"-lpython{major}.{minor}", "-o", str(output),
     ]
+
+
+def _run_readelf(readelf: Path, *arguments: str, target: Path) -> str:
+    return subprocess.run(
+        [str(readelf), *arguments, str(target)],
+        check=True, text=True, capture_output=True,
+    ).stdout
+
+
+def _dependency_closure(*, readelf: Path, libpython: Path, lib_dir: Path,
+                        ndk_sysroot: Path, api: int,
+                        initial_needed: list[str]) -> dict[str, str]:
+    """Collect dynamic symbol tables from the exact direct/transitive DT_NEEDED closure."""
+    api_lib = ndk_sysroot / "usr" / "lib" / "aarch64-linux-android" / str(api)
+    generic_lib = ndk_sysroot / "usr" / "lib" / "aarch64-linux-android"
+    search_dirs = (lib_dir, api_lib, generic_lib)
+    by_name = {libpython.name: libpython}
+    pending = list(initial_needed)
+    inspected: dict[str, str] = {}
+    while pending:
+        soname = pending.pop(0)
+        if soname in inspected:
+            continue
+        candidate = by_name.get(soname)
+        if candidate is None:
+            candidate = next((directory / soname for directory in search_dirs
+                              if (directory / soname).is_file()), None)
+        if candidate is None or not candidate.is_file():
+            raise NativeBuildError(
+                f"cannot locate Android ARM64 dependency {soname!r} in the "
+                "CPython prefix or NDK API sysroot"
+            )
+        dynamic = _run_readelf(readelf, "-d", "-W", target=candidate)
+        symbols = _run_readelf(readelf, "--dyn-syms", "-W", target=candidate)
+        inspected[soname] = symbols
+        pending.extend(re.findall(r"\(NEEDED\).*?Shared library: \[([^\]]+)\]", dynamic))
+    return inspected
 
 
 def build_native_probe(*, prefix: str | Path, ndk: str | Path,
@@ -45,10 +73,7 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
         raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
     expected_suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
     if extension_suffix != expected_suffix:
-        raise NativeBuildError(
-            f"extension suffix does not match the probed ARM64 ABI: {extension_suffix!r}"
-        )
-
+        raise NativeBuildError(f"extension suffix does not match the probed ARM64 ABI: {extension_suffix!r}")
     prefix, ndk = Path(prefix).resolve(), Path(ndk).resolve()
     source, output_dir = Path(source).resolve(), Path(output_dir).resolve()
     include_dir = prefix / "include" / f"python{python_minor}"
@@ -56,39 +81,35 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
     libpython = lib_dir / f"libpython{python_minor}.so"
     prebuilt = ndk / "toolchains" / "llvm" / "prebuilt" / "linux-x86_64"
     clang, readelf = prebuilt / "bin" / "clang", prebuilt / "bin" / "llvm-readelf"
-
-    for required in (include_dir / "Python.h", libpython, clang, readelf, source):
-        if not required.is_file():
+    sysroot = prebuilt / "sysroot"
+    for required in (include_dir / "Python.h", libpython, clang, readelf, source, sysroot):
+        if not required.exists():
             raise NativeBuildError(f"required build input is missing: {required}")
-
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"frostwork_native_probe{extension_suffix}"
     subprocess.run(
-        compiler_command(
-            clang=clang, source=source, output=output,
-            include_dir=include_dir, lib_dir=lib_dir,
-            python_minor=python_minor, api=api,
-        ),
+        compiler_command(clang=clang, source=source, output=output,
+                         include_dir=include_dir, lib_dir=lib_dir,
+                         python_minor=python_minor, api=api),
         check=True, text=True, capture_output=True,
     )
-
-    def readelf_output(*arguments: str) -> str:
-        return subprocess.run(
-            [str(readelf), *arguments, str(output)],
-            check=True, text=True, capture_output=True,
-        ).stdout
-
+    dynamic = _run_readelf(readelf, "-d", "-W", target=output)
+    dynamic_symbols = _run_readelf(readelf, "--dyn-syms", "-W", target=output)
+    needed = re.findall(r"\(NEEDED\).*?Shared library: \[([^\]]+)\]", dynamic)
+    dependency_symbols = _dependency_closure(
+        readelf=readelf, libpython=libpython, lib_dir=lib_dir,
+        ndk_sysroot=sysroot, api=api, initial_needed=needed,
+    )
     try:
         report = audit_native_elf(
-            elf_data=output.read_bytes(),
-            dynamic=readelf_output("-d", "-W"),
-            dynamic_symbols=readelf_output("--dyn-syms", "-W"),
-            filename=output.name,
+            elf_data=output.read_bytes(), dynamic=dynamic,
+            dynamic_symbols=dynamic_symbols, filename=output.name,
             expected_libpython=f"libpython{python_minor}.so",
             declared_android_api=api,
+            dependency_symbol_tables=dependency_symbols,
             minimum_load_alignment=16384,
         )
-    except ValueError as exc:
+    except (ValueError, ElfAuditError) as exc:
         raise NativeBuildError(str(exc)) from exc
     print("FROSTWORK_ELF_AUDIT=" + json.dumps(report, sort_keys=True))
     return output
