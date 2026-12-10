@@ -22,3 +22,42 @@ def test_runtime_probe_runner_uses_official_android_testbed_and_exact_probe():
     assert "collect_runtime_facts" in command[9]
     assert "FROSTWORK_ANDROID_RUNTIME_PROBE=" in command[9]
     assert "result['validation']['passed']" in command[9]
+
+
+def test_runtime_probe_runner_configures_google_apis_arm64_translation(tmp_path):
+    from tools.android_build.run_runtime_probe import (
+        configure_testbed_for_arm64_translation,
+    )
+
+    gradle_file = tmp_path / "build.gradle.kts"
+    gradle_file.write_text(
+        'create("minVersion") {\n'
+        '    systemImageSource = if (apiLevel >= 30) "aosp_atd" else "default"\n'
+        '}\n'
+        'create("maxVersion") {\n'
+        '    systemImageSource = "aosp_atd"\n'
+        '}\n',
+        encoding="utf-8",
+    )
+
+    configure_testbed_for_arm64_translation(gradle_file)
+
+    result = gradle_file.read_text(encoding="utf-8")
+    assert 'systemImageSource = if (apiLevel >= 30) "aosp_atd" else "default"' in result
+    assert 'systemImageSource = "google_apis"' in result
+    assert 'testedAbi = "arm64-v8a"' in result
+
+
+def test_runtime_probe_runner_rejects_unexpected_testbed_layout(tmp_path):
+    import pytest
+
+    from tools.android_build.run_runtime_probe import (
+        ProbeRunnerError,
+        configure_testbed_for_arm64_translation,
+    )
+
+    gradle_file = tmp_path / "build.gradle.kts"
+    gradle_file.write_text('systemImageSource = "google_apis"\n', encoding="utf-8")
+
+    with pytest.raises(ProbeRunnerError, match="expected exactly one"):
+        configure_testbed_for_arm64_translation(gradle_file)

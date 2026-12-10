@@ -47,6 +47,34 @@ def extract_release(archive_path: str | Path, destination: str | Path) -> Path:
     return candidates[0]
 
 
+def configure_testbed_for_arm64_translation(build_gradle_path: str | Path) -> None:
+    """Use Google APIs x86_64 with ARM64 translation for the managed testbed.
+
+    The bundled AOSP ATD image lacks devices.xml in the hosted SDK environment.
+    Google APIs x86_64 images support ARM64 native-code translation, so the
+    testbed explicitly targets the ARM64 APK while keeping the emulator host-native.
+    """
+    build_gradle_path = Path(build_gradle_path)
+    lines = build_gradle_path.read_text(encoding="utf-8").splitlines()
+    matches = [
+        i for i, line in enumerate(lines)
+        if line.strip() == 'systemImageSource = "aosp_atd"'
+    ]
+    if len(matches) != 1:
+        raise ProbeRunnerError(
+            "expected exactly one maxVersion AOSP ATD systemImageSource "
+            f"setting in {build_gradle_path}; found {len(matches)}"
+        )
+
+    index = matches[0]
+    indent = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+    lines[index:index + 1] = [
+        f'{indent}systemImageSource = "google_apis"',
+        f'{indent}testedAbi = "arm64-v8a"',
+    ]
+    build_gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def build_probe_command(
     python_executable: str,
     android_launcher: str | Path,
@@ -88,6 +116,10 @@ def run_runtime_probe(
     release_dir.mkdir(parents=True, exist_ok=True)
 
     release_root = extract_release(archive_path, release_dir)
+    configure_testbed_for_arm64_translation(
+        release_root / "testbed" / "app" / "build.gradle.kts"
+    )
+
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
