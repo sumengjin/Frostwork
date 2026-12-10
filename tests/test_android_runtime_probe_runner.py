@@ -83,8 +83,12 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
         native_wheel="/tmp/probe-site-packages/.wheelhouse/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert "ensurepip.bootstrap" in code
-    assert "pip_main.main" in code
+    assert "ensurepip.__file__" in code
+    assert "pip_bootstrap" in code
+    assert "ensurepip.bootstrap" not in code
+    assert "from pip._internal.cli.main import main as pip_main" in code
+    assert "pip_main([" in code
+    assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "import frostwork_native_probe as native" in code
@@ -99,7 +103,12 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
         native_wheel="/tmp/probe-site-packages/.wheelhouse/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert "ensurepip.bootstrap" in code
+    assert "ensurepip.__file__" in code
+    assert "pip_bootstrap" in code
+    assert "ensurepip.bootstrap" not in code
+    assert "from pip._internal.cli.main import main as pip_main" in code
+    assert "pip_main([" in code
+    assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--python-version', '3.14'" in code
     assert "'--implementation', 'cp', '--abi', 'cp314'" in code

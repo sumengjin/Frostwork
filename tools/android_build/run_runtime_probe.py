@@ -87,8 +87,8 @@ def build_probe_command(
         wheel_filename = Path(native_wheel).name
         probe_code += (
             "import ensurepip, os, sys, zipfile; "
-            "from pathlib import Path; "
-            "probe_site = os.path.dirname(os.path.abspath(__file__)); "
+            "from pathlib import Path, PurePosixPath; "
+            "probe_site = os.path.dirname(os.path.abspath(sys.modules['frostwork_android_probe'].__file__)); "
             "bundled_dir = Path(ensurepip.__file__).parent / '_bundled'; "
             "pip_wheels = sorted(bundled_dir.glob('pip-*.whl')); "
             "assert len(pip_wheels) == 1, f'expected one bundled pip wheel: {pip_wheels}'; "
@@ -96,7 +96,7 @@ def build_probe_command(
             "os.makedirs(pip_bootstrap, exist_ok=True); "
             "pip_archive = zipfile.ZipFile(pip_wheels[0]); "
             "pip_names = pip_archive.namelist(); "
-            "assert all(not name.startswith('/') and '..' not in Path(name).parts for name in pip_names), 'unsafe bundled pip wheel path'; "
+            "assert all(not PurePosixPath(name).is_absolute() and '..' not in PurePosixPath(name).parts and not (len(name) > 1 and name[1] == ':') for name in pip_names), 'unsafe bundled pip wheel path'; "
             "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
             "sys.path.insert(0, pip_bootstrap); "
             "from pip._internal.cli.main import main as pip_main; "
