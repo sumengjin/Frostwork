@@ -137,11 +137,13 @@ jobs:
             python-version: "3.14"
             lock: "toolchains/android-arm64-cpython-3.14.json"
             archive: "python-3.14.11-aarch64-linux-android.tar.gz"
+            extension-suffix: ".cpython-314-aarch64-linux-android.so"
             url: "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz"
           - python-minor: "3.15"
             python-version: "3.15"
             lock: "toolchains/android-arm64-cpython-3.15.json"
             archive: "python-3.15.3-aarch64-linux-android.tar.gz"
+            extension-suffix: ".cpython-315-aarch64-linux-android.so"
             url: "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
     steps:
       - uses: actions/checkout@v4
@@ -167,7 +169,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools emulator
+          packages: platform-tools emulator ndk;30.0.16248370
       - name: Expose SDK manager at the path expected by CPython's testbed
         run: |
           set -euo pipefail
@@ -178,11 +180,29 @@ jobs:
             ln -s "$sdkmanager_dir" "$ANDROID_HOME/cmdline-tools/latest"
           fi
           test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-      - name: Probe the exact CPython runtime inside Android
+      - name: Build and audit the first Android ARM64 C extension
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cpython-release"
+          tar -xzf "${{ matrix.archive }}" -C "$RUNNER_TEMP/cpython-release"
+          prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
+          test -n "$prefix"
+          python -m tools.android_build.build_native_probe \
+            --prefix "$prefix" \
+            --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
+            --python-minor "${{ matrix.python-minor }}" \
+            --api 29 \
+            --extension-suffix "${{ matrix.extension-suffix }}" \
+            --output-dir "$RUNNER_TEMP/native-site-packages"
+          extension="$(find "$RUNNER_TEMP/native-site-packages" -maxdepth 1 -name 'frostwork_native_probe*.so' -print -quit)"
+          test -n "$extension"
+          echo "NATIVE_EXTENSION=$extension" >> "$GITHUB_ENV"
+      - name: Probe runtime and import native extension inside Android
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" \
-            --probe tools/android_build/probe_runtime.py
+            --probe tools/android_build/probe_runtime.py \
+            --native-extension "$NATIVE_EXTENSION"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest and runtime-probe tests

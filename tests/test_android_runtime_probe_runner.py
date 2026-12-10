@@ -61,3 +61,14 @@ def test_runtime_probe_runner_rejects_unexpected_testbed_layout(tmp_path):
 
     with pytest.raises(ProbeRunnerError, match="expected exactly one"):
         configure_testbed_for_arm64_translation(gradle_file)
+
+def test_runtime_probe_command_checks_native_extension_when_requested():
+    command = build_probe_command(
+        "python3",
+        "/tmp/cpython-android/android.py",
+        "/tmp/probe-site-packages",
+        native_extension=True,
+    )
+    assert "import frostwork_native_probe as native" in command[9]
+    assert "native_info['compile_minor'] == sys.version_info.minor" in command[9]
+    assert "sysconfig.get_config_var('EXT_SUFFIX')" in command[9]

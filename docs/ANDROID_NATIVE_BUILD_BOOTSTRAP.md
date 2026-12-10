@@ -28,11 +28,11 @@ Each runtime URL, archive name, SHA-256, and libpython name is pinned in its ver
 
 ## Verification boundary
 
-The CI archive gate proves that each pinned download is intact and contains the expected ELF64 AArch64 libpython. It does not establish that NDK builds, Python extension linking, wheel installation, or device execution work. Those remain separate gates:
+The archive gate proves that each pinned download is intact and contains the expected ELF64 AArch64 libpython. Phase 5.2 adds a deliberately small first proof: compile a C extension against the exact runtime headers and matching libpython using the pinned NDK r30 at Android API 29, audit its ELF machine/SONAME/DT_NEEDED, then import it in the official Android testbed. This is an ABI smoke test, not a general-purpose package builder or a wheel certification. The remaining gates are:
 
 1. Official runtime archive and AArch64 ELF verification for each supported CPython minor.
 2. Exact SOABI and Python configuration probe in each official CPython Android testbed.
-3. Minimal C extension build, explicit matching libpython link, import and API test.
+3. Minimal C extension build, explicit matching libpython link, ELF audit, and import/API test in the Android testbed.
 4. Minimal C++ extension build using the same Android ABI.
 5. Minimal Rust/PyO3 extension build using Cargo and the NDK linker.
 6. Wheel metadata and ELF dependency audit.
