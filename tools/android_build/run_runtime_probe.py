@@ -84,14 +84,27 @@ def build_probe_command(
         wheel_python = wheel_match.group(1)
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         wheel_platform = wheel_match.group(3)
+        wheel_filename = Path(native_wheel).name
         probe_code += (
-            "import ensurepip; ensurepip.bootstrap(upgrade=True, default_pip=True); "
-            "import pip._internal.cli.main as pip_main; "
-            "pip_status = pip_main.main(['install', '--no-index', '--no-deps', "
+            "import ensurepip, os, sys, zipfile; "
+            "from pathlib import Path; "
+            "probe_site = os.path.dirname(os.path.abspath(__file__)); "
+            "bundled_dir = Path(ensurepip.__file__).parent / '_bundled'; "
+            "pip_wheels = sorted(bundled_dir.glob('pip-*.whl')); "
+            "assert len(pip_wheels) == 1, f'expected one bundled pip wheel: {pip_wheels}'; "
+            "pip_bootstrap = os.path.join(probe_site, '.pip-bootstrap'); "
+            "os.makedirs(pip_bootstrap, exist_ok=True); "
+            "pip_archive = zipfile.ZipFile(pip_wheels[0]); "
+            "pip_names = pip_archive.namelist(); "
+            "assert all(not name.startswith('/') and '..' not in Path(name).parts for name in pip_names), 'unsafe bundled pip wheel path'; "
+            "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
+            "sys.path.insert(0, pip_bootstrap); "
+            "from pip._internal.cli.main import main as pip_main; "
+            "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
+            "pip_status = pip_main(['install', '--no-index', '--no-deps', "
             "'--platform', " + repr(wheel_platform) + ", '--python-version', "
             + repr(python_version) + ", '--implementation', 'cp', '--abi', "
-            + repr(wheel_python) + ", '--target', " + repr(str(site_packages))
-            + ", " + repr(str(native_wheel)) + "]); "
+            + repr(wheel_python) + ", '--target', probe_site, wheel_path]); "
             "assert pip_status == 0, f'pip install failed: {pip_status}'; "
             "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
         )

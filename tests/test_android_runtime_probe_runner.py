@@ -103,7 +103,9 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--python-version', '3.14'" in code
     assert "'--implementation', 'cp', '--abi', 'cp314'" in code
-    assert "'--target', '/tmp/probe-site-packages'" in code
+    assert "'--target', probe_site" in code
+    assert "'.wheelhouse'" in code
+    assert "probe_site, wheel_path" in code
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "import frostwork_native_probe as native" in code
 

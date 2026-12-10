@@ -49,7 +49,9 @@ def test_rejects_record_tampering(tmp_path):
         extension=extension, python_minor="3.14",
         platform_tag="android_29_arm64_v8a", output_dir=tmp_path / "dist",
     )
-    replacement = tmp_path / "tampered.whl"
+    tampered_dir = tmp_path / "tampered"
+    tampered_dir.mkdir()
+    replacement = tampered_dir / wheel.name
     with zipfile.ZipFile(wheel) as source, zipfile.ZipFile(replacement, "w") as target:
         for item in source.infolist():
             data = source.read(item.filename)
@@ -70,7 +72,9 @@ def test_rejects_unsafe_wheel_path(tmp_path):
         extension=extension, python_minor="3.14",
         platform_tag="android_29_arm64_v8a", output_dir=tmp_path / "dist",
     )
-    replacement = tmp_path / "unsafe.whl"
+    unsafe_dir = tmp_path / "unsafe"
+    unsafe_dir.mkdir()
+    replacement = unsafe_dir / wheel.name
     with zipfile.ZipFile(wheel) as source, zipfile.ZipFile(replacement, "w") as target:
         for item in source.infolist():
             target.writestr(item, source.read(item.filename))
