@@ -89,8 +89,13 @@ def _symbol_records(output: str) -> tuple[set[str], set[str], set[str]]:
 
 
 def _symbol_key(name: str) -> tuple[str, str | None]:
-    base, separator, version = name.partition("@")
-    return base, version if separator else None
+    if "@@" in name:
+        base, version = name.split("@@", 1)
+        return base, version
+    if "@" in name:
+        base, version = name.split("@", 1)
+        return base, version
+    return name, None
 
 
 def resolve_dynamic_symbols(
