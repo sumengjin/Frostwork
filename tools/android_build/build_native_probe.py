@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 from pathlib import Path
+
+from .audit_native_elf import audit_native_elf
 
 
 class NativeBuildError(RuntimeError):
@@ -22,6 +25,7 @@ def compiler_command(*, clang: Path, source: Path, output: Path,
         "-fvisibility=hidden",
         "-shared",
         "-Wl,--no-undefined",
+        "-Wl,-z,max-page-size=16384",
         f"-Wl,-soname,{output.name}",
         f"-I{include_dir}",
         f"-L{lib_dir}",
@@ -35,7 +39,7 @@ def compiler_command(*, clang: Path, source: Path, output: Path,
 def build_native_probe(*, prefix: str | Path, ndk: str | Path,
                        python_minor: str, api: int, extension_suffix: str,
                        source: str | Path, output_dir: str | Path) -> Path:
-    if not re.fullmatch(r"3\.(14|15)", python_minor):
+    if not re.fullmatch(r"3\\.(14|15)", python_minor):
         raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
     if api != 29:
         raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
@@ -67,18 +71,27 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
         ),
         check=True, text=True, capture_output=True,
     )
-    header = subprocess.run(
-        [str(readelf), "-h", str(output)], check=True, text=True, capture_output=True,
-    ).stdout
-    dynamic = subprocess.run(
-        [str(readelf), "-d", str(output)], check=True, text=True, capture_output=True,
-    ).stdout
-    if not re.search(r"Machine:\s+AArch64", header):
-        raise NativeBuildError("built extension is not ELF AArch64")
-    if f"Shared library: [libpython{python_minor}.so]" not in dynamic:
-        raise NativeBuildError("extension DT_NEEDED does not reference matching libpython")
-    if f"Library soname: [{output.name}]" not in dynamic:
-        raise NativeBuildError("extension SONAME does not match its ABI-tagged filename")
+
+    def readelf_output(*arguments: str) -> str:
+        return subprocess.run(
+            [str(readelf), *arguments, str(output)],
+            check=True, text=True, capture_output=True,
+        ).stdout
+
+    try:
+        report = audit_native_elf(
+            header=readelf_output("-h", "-W"),
+            dynamic=readelf_output("-d", "-W"),
+            program_headers=readelf_output("-l", "-W"),
+            dynamic_symbols=readelf_output("--dyn-syms", "-W"),
+            filename=output.name,
+            expected_libpython=f"libpython{python_minor}.so",
+            declared_android_api=api,
+            minimum_load_alignment=16384,
+        )
+    except ValueError as exc:
+        raise NativeBuildError(str(exc)) from exc
+    print("FROSTWORK_ELF_AUDIT=" + json.dumps(report, sort_keys=True))
     return output
 
 
