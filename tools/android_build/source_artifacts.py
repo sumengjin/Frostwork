@@ -96,6 +96,7 @@ def safe_extract_source_tarball(
                 or path.is_absolute()
                 or ".." in path.parts
                 or (len(path.parts) > 0 and re.match(r"^[A-Za-z]:", path.parts[0]))
+                or (not path.parts and not member.isdir())
             ):
                 raise SourceArtifactError(f"unsafe path in source archive: {name}")
             if name in seen:
@@ -105,7 +106,10 @@ def safe_extract_source_tarball(
                 raise SourceArtifactError(f"unsupported special file in source archive: {name}")
 
         for member in members:
-            target = destination.joinpath(*PurePosixPath(member.name).parts)
+            parts = PurePosixPath(member.name).parts
+            if not parts:
+                continue
+            target = destination.joinpath(*parts)
             parent = target.parent.resolve()
             if parent != root and root not in parent.parents:
                 raise SourceArtifactError(f"source archive path escapes destination: {member.name}")
