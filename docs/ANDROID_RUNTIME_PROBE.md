@@ -12,6 +12,36 @@ python -m tools.android_build.probe_runtime --strict
 
 The probe automatically checks the runtime's own CPython major/minor version unless `--expected-python` is supplied. The JSON report records the interpreter version, cache tag, SOABI, extension suffix, sysconfig platform, architecture, libpython name, build flags, and Android API value when the runtime exposes one. The API value is reported only from explicit sysconfig variables; it is never inferred from the device's marketing Android version.
 
-A strict pass requires CPython, an Android sysconfig platform, ARM64, a non-empty SOABI, a shared-object extension suffix, and a shared libpython matching the running CPython minor version. A host Linux run is diagnostic only and must fail the Android checks.
+A strict pass requires CPython, an Android sysconfig platform, an ARM64 target ABI, a non-empty SOABI, a shared-object extension suffix, and a shared libpython matching the running CPython minor version. The probe does not rely solely on `platform.machine()`, because Android's x86_64 emulator can execute the ARM64 test APK through native-code translation. A host Linux run remains diagnostic only and must fail the Android checks.
 
-This probe is an ABI discovery gate, not a wheel certification. CI now extracts each pinned python.org Android release package and runs the probe through CPython's official embedded Android testbed app on a managed Android emulator. The runner is in `tools/android_build/run_runtime_probe.py`; it passes the probe as a temporary site-packages module and records a `FROSTWORK_ANDROID_RUNTIME_PROBE=` JSON line from the interpreter running inside Android. Before launching the testbed, it switches only the `maxVersion` managed device from AOSP ATD to the x86_64 Google APIs image and sets `testedAbi = "arm64-v8a"`. This avoids the missing `devices.xml` failure observed with the hosted AOSP ATD image while preserving an ARM64 test APK through emulator native-code translation. Run it independently inside both the official CPython 3.14 and 3.15 Android runtimes before building native extensions. The next gate remains a minimal C extension built against the reported ABI, linked to the exact libpython, installed and imported in the official Android testbed, then verified on an ARM64 physical device and through DroidPy's package manager.
+## Verified managed-testbed results
+
+Both pinned official runtimes completed the exact-runtime probe in the managed Android testbed. The successful CI run is [48658679695](https://github.com/sumengjin/Frostwork/actions/runs/48658679695).
+
+| Runtime fact | CPython 3.14 | CPython 3.15 |
+|---|---|---|
+| Version | 3.14.11 | 3.15.3 |
+| `sys.platform` | `android` | `android` |
+| `platform.machine()` | `x86_64` | `x86_64` |
+| Sysconfig platform | `android-24-x86_64` | `android-24-x86_64` |
+| Detected target architecture | `aarch64` | `aarch64` |
+| Execution mode | translated/emulated | translated/emulated |
+| SOABI | `cpython-314-aarch64-linux-android` | `cpython-315-aarch64-linux-android` |
+| Extension suffix | `.cpython-314-aarch64-linux-android.so` | `.cpython-315-aarch64-linux-android.so` |
+| MULTIARCH | `aarch64-linux-android` | `aarch64-linux-android` |
+| libpython | `libpython3.14.so` | `libpython3.15.so` |
+| Exposed Android API | 24 | 24 |
+| NDK compiler | r27.3.13750724 Clang | r27.3.13750724 Clang |
+| Strict probe | passed | passed |
+
+The emulator executes an ARM64-targeted Android test APK through x86_64 native-code translation. Consequently, `platform.machine()` and the sysconfig platform string describe the translated execution environment, while SOABI, MULTIARCH, extension suffix, and the runner's explicit target-ABI detection identify the ARM64 target. This is why the probe reports execution mode and target architecture separately.
+
+The runtime exposes API 24 and compiler drivers targeting `aarch64-linux-android24`. These are observed properties of the tested official CPython runtime build. They do **not** change the independently pinned initial Frostwork wheel target of Android API 29 / `arm64-v8a` with NDK r30 LTS. Before the first native extension build, reconcile the runtime's API 24 build configuration with the API 29 wheel target and verify that the chosen link/runtime arrangement is valid; do not silently lower the wheel tag or substitute the runtime's NDK for the pinned build toolchain.
+
+## What this proves — and what it does not
+
+- Proven: both official CPython versions start inside the managed Android testbed and expose the expected ARM64 CPython ABI metadata; the strict runtime probes pass.
+- Not proven: execution on a native ARM64 physical device, native extension compilation, wheel metadata/ELF correctness, successful extension import, or DroidPy package-manager lifecycle.
+- The testbed wrapper emitted a Gradle `error: closed` message even though the runtime probe emitted its valid JSON report and the CI jobs completed successfully. Treat this result as runtime-facts evidence, not as a claim that a complete Android instrumentation suite passed.
+
+The next gate is a minimal C extension built against each reported ABI, linked to the matching libpython, statically audited, and installed/imported/exercised in the official Android testbed. Physical ARM64 device verification and DroidPy's real package-manager install/uninstall flow remain separate required gates.
