@@ -44,6 +44,14 @@ A successful compiler exit or the presence of a .so is not package compatibility
 
 Report results by package and tested runtime/API/device. Do not label an untested package as compatible.
 
+## CI interpreter coverage
+
+The portable compatibility suite tracks supported Python branches, including Python 3.15.
+The CI matrix exercises the core suite on Python 3.10–3.15, the `w3lib` integration on
+Python 3.11–3.15, and the crawler plus DroidPy-seed integration paths on Python 3.14
+and 3.15. This host-side coverage does not by itself certify an Android runtime or
+native extension wheel; those require the Android-specific stages listed above.
+
 ## Compatibility tiers
 
 - **Tier A — Pure Python:** installs from the normal index and passes tests without native compilation.
