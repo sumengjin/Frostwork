@@ -27,8 +27,26 @@ def collect_runtime_facts(
     normalized_machine = "aarch64" if machine in {"arm64", "aarch64"} else machine
     target_platform = str(sysconfig_module.get_platform())
     implementation = sys_module.implementation.name
-    soabi = sysconfig_module.get_config_var("SOABI")
+    soabi = str(sysconfig_module.get_config_var("SOABI") or "")
     extension_suffix = sysconfig_module.get_config_var("EXT_SUFFIX")
+    multiarch = str(sysconfig_module.get_config_var("MULTIARCH") or "")
+    # Under x86_64 emulator ARM64 translation, machine() describes the
+    # emulator process ABI, not the CPython build target. Derive target ABI
+    # from CPython's own SOABI/MULTIARCH metadata and report execution mode
+    # separately; never label translated execution as native ARM64 hardware.
+    arm64_target = (
+        "aarch64-linux-android" in multiarch
+        and "aarch64-linux-android" in soabi
+        and bool(extension_suffix)
+        and "aarch64-linux-android" in str(extension_suffix)
+    )
+    execution_mode = (
+        "native"
+        if normalized_machine == "aarch64" and arm64_target
+        else "translated_or_emulated"
+        if normalized_machine == "x86_64" and arm64_target
+        else "unknown"
+    )
     ldlibrary = sysconfig_module.get_config_var("LDLIBRARY")
     runtime_minor = ".".join(version.split(".")[:2])
     expected = expected_python or runtime_minor
@@ -37,7 +55,7 @@ def collect_runtime_facts(
         "cpython": implementation == "cpython",
         "expected_python": version.startswith(expected + "."),
         "android_platform": "android" in target_platform.lower(),
-        "arm64": normalized_machine == "aarch64",
+        "arm64_target_abi": arm64_target,
         "soabi_present": bool(soabi),
         "shared_extension_suffix": bool(extension_suffix) and str(extension_suffix).endswith(".so"),
         "shared_libpython": bool(ldlibrary) and str(ldlibrary).startswith(f"libpython{runtime_minor}") and str(ldlibrary).endswith(".so"),
@@ -53,10 +71,12 @@ def collect_runtime_facts(
             "sys_platform": sys_module.platform,
             "machine": machine,
             "normalized_machine": normalized_machine,
+            "target_architecture": "aarch64" if arm64_target else "unknown",
+            "execution_mode": execution_mode,
             "sysconfig_platform": target_platform,
             "soabi": soabi,
             "extension_suffix": extension_suffix,
-            "multiarch": sysconfig_module.get_config_var("MULTIARCH"),
+            "multiarch": multiarch,
             "abiflags": getattr(sys_module, "abiflags", ""),
             "libpython": ldlibrary,
             "libdir": sysconfig_module.get_config_var("LIBDIR"),

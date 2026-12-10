@@ -67,8 +67,28 @@ def test_runtime_probe_does_not_certify_missing_soabi():
     assert "soabi_present" in result["validation"]["errors"]
 
 
-def test_runtime_probe_rejects_host_platform_and_wrong_architecture():
+def test_runtime_probe_accepts_arm64_target_under_x86_64_translation():
+    modules = fake_runtime(machine="x86_64", target="android-24-x86_64")
+    result = collect_runtime_facts(
+        sys_module=modules[0],
+        sysconfig_module=modules[1],
+        platform_module=modules[2],
+    )
+    assert result["validation"]["passed"] is True
+    assert result["runtime"]["machine"] == "x86_64"
+    assert result["runtime"]["target_architecture"] == "aarch64"
+    assert result["runtime"]["execution_mode"] == "translated_or_emulated"
+
+
+def test_runtime_probe_rejects_host_platform_and_wrong_target_architecture():
     modules = fake_runtime(machine="x86_64", target="linux-x86_64")
+    values = {
+        "SOABI": "cpython-314-x86_64-linux-gnu",
+        "EXT_SUFFIX": ".cpython-314-x86_64-linux-gnu.so",
+        "MULTIARCH": "x86_64-linux-gnu",
+    }
+    original = modules[1].get_config_var
+    modules[1].get_config_var = lambda key: values.get(key, original(key))
     result = collect_runtime_facts(
         sys_module=modules[0],
         sysconfig_module=modules[1],
@@ -76,4 +96,4 @@ def test_runtime_probe_rejects_host_platform_and_wrong_architecture():
     )
     assert result["validation"]["passed"] is False
     assert "android_platform" in result["validation"]["errors"]
-    assert "arm64" in result["validation"]["errors"]
+    assert "arm64_target_abi" in result["validation"]["errors"]
