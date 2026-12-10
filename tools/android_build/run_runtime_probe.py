@@ -113,10 +113,6 @@ def main() -> int:
     android_home = os.environ.get("ANDROID_HOME")
     if not android_home:
         parser.error("ANDROID_HOME must point to the installed Android SDK")
-    adb = Path(android_home) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")
-    if not adb.is_file() and not shutil.which("adb"):
-        parser.error(f"Android SDK platform-tools are unavailable: {adb}")
-
     with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
         run_runtime_probe(args.archive, args.probe, temp_dir=temp)
     return 0
