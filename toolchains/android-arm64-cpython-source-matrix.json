@@ -19,40 +19,38 @@
   "source_dependencies": [
     {
       "name": "bzip2",
-      "release": "1.0.8-3",
-      "asset": "bzip2-1.0.8-3-aarch64-linux-android.tar.gz",
-      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/bzip2-1.0.8-3/bzip2-1.0.8-3-aarch64-linux-android.tar.gz",
-      "sha256": "2385f46e173d525f079946957c007000a8ad11d8496ba66bae99129183d74bd9"
+      "version": "1.0.8",
+      "archive": "bzip2-1.0.8.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/bzip2-1.0.8.tar.gz",
+      "sha256": "ab8d1b0cc087c20d4c32c0e4fcf7d0c733a95da12cedc6d63b3f0a9af07427e2"
     },
     {
       "name": "libffi",
-      "release": "3.4.4-3",
-      "asset": "libffi-3.4.4-3-aarch64-linux-android.tar.gz",
-      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/libffi-3.4.4-3/libffi-3.4.4-3-aarch64-linux-android.tar.gz",
-      "sha256": null,
-      "digest_status": "not-published-in-release-metadata"
+      "version": "3.4.4",
+      "archive": "libffi-3.4.4.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/libffi-3.4.4.tar.gz",
+      "sha256": "9d802681adfea27d84cae0487a785fb9caa925bdad44c401b364c59ab2b8edda"
     },
     {
       "name": "openssl",
-      "release": "3.5.9-0",
-      "asset": "openssl-3.5.9-0-aarch64-linux-android.tar.gz",
-      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/openssl-3.5.9-0/openssl-3.5.9-0-aarch64-linux-android.tar.gz",
-      "sha256": "bf115f29963d577e20a1595dac13baec7ccd559bf8a05f37659ba6b735a8778b"
+      "version": "3.5.9",
+      "archive": "openssl-3.5.9.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/openssl-3.5.9.tar.gz",
+      "sha256": "d6cf0d9a651f25fe506f6b3dc133a80b9b79a0bc565f570dcf8fdbd597551485"
     },
     {
       "name": "sqlite",
-      "release": "3.53.4-0",
-      "asset": "sqlite-3.53.4-0-aarch64-linux-android.tar.gz",
-      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/sqlite-3.53.4-0/sqlite-3.53.4-0-aarch64-linux-android.tar.gz",
-      "sha256": "11dfa2e8360b3022fb5da98743273bee09559cb546bbd00398e1578fefb3b3db"
+      "version": "3.50.4.0",
+      "archive": "sqlite-3.50.4.0.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/sqlite-3.50.4.0.tar.gz",
+      "sha256": "fb5ab81f27612b0a7b4861ba655906c76dc85ee969e7a4905d2075aff931e8d0"
     },
     {
       "name": "xz",
-      "release": "5.4.6-1",
-      "asset": "xz-5.4.6-1-aarch64-linux-android.tar.gz",
-      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/xz-5.4.6-1/xz-5.4.6-1-aarch64-linux-android.tar.gz",
-      "sha256": null,
-      "digest_status": "not-published-in-release-metadata"
+      "version": "5.2.5",
+      "archive": "xz-5.2.5.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/xz-5.2.5.tar.gz",
+      "sha256": "a15c168e39e87d750c3dc766edc7f19bdda57dacf01e509678467eace91ad282"
     }
   ],
   "runtimes": [
@@ -97,5 +95,6 @@
       "build_status": "source-pinned-build-not-implemented"
     }
   ],
-  "build_readiness": "planning-only: source archives are SHA-256 pinned; two dependency artifact digests remain to be established and Frostwork build drivers are not implemented"
+  "build_readiness": "source-pinned: CPython and native dependency sources have SHA-256 digests; Frostwork NDK dependency/runtime build drivers remain to be implemented",
+  "dependency_source_reference": "CPython v3.13.18 Misc/externals.spdx.json"
 }

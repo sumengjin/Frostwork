@@ -87,8 +87,8 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 ### Phase 5.3 — Source-built CPython runtime expansion
 
 - [x] Pin official CPython source archives for 3.10.22, 3.11.18, 3.12.16, and 3.13.18 with SHA-256 digests.
-- [ ] Establish missing SHA-256 digests for the libffi and XZ Android dependency artifacts.
-- [ ] Implement Frostwork-owned legacy NDK cross-build driver for CPython 3.10–3.12.
+- [x] Pin source archives and SHA-256 digests for bzip2, libffi, OpenSSL, SQLite, and XZ using CPython's SPDX manifest.
+- [ ] Implement Frostwork-owned NDK dependency builder and legacy CPython cross-build driver for 3.10–3.12.
 - [ ] Integrate CPython's official Android build entrypoint for 3.13.
 - [ ] Build all four runtimes, probe their ABIs, and repeat the Android pip/wheel/import proof.
 - [ ] Add physical ARM64 device validation for each supported runtime.

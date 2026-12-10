@@ -21,7 +21,7 @@ def test_checked_in_source_matrix_pins_four_android_arm64_runtime_sources():
         "3.10.22", "3.11.18", "3.12.16", "3.13.18"
     ]
     assert matrix["target"]["wheel_platform_tag"] == "android_29_arm64_v8a"
-    assert matrix["build_readiness"].startswith("planning-only")
+    assert matrix["build_readiness"].startswith("source-pinned")
 
 
 def test_313_uses_official_cpython_android_build_entrypoint():
@@ -43,10 +43,10 @@ def test_matrix_rejects_missing_source_digest():
         validate_source_matrix(broken)
 
 
-def test_matrix_rejects_incomplete_dependency_digest_status():
+def test_matrix_rejects_missing_dependency_digest():
     broken = copy.deepcopy(_matrix())
-    broken["source_dependencies"][1]["digest_status"] = "unknown"
-    with pytest.raises(SourceMatrixError, match="missing dependency digest status"):
+    broken["source_dependencies"][1]["sha256"] = ""
+    with pytest.raises(SourceMatrixError, match="dependency SHA-256"):
         validate_source_matrix(broken)
 
 

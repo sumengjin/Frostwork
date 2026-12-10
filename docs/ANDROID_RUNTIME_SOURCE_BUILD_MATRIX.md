@@ -15,19 +15,20 @@ Every source archive URL and SHA-256 is recorded in toolchains/android-arm64-cpy
 
 ## Native build dependencies
 
-The planned AArch64 runtime dependency set is bzip2, libffi, OpenSSL, SQLite, and XZ. The current source-dependency artifacts are version-pinned in the matrix. GitHub release metadata exposes SHA-256 digests for three artifacts, but not for libffi and XZ. Those two digests must be independently established and checked in before any source-build job is considered reproducible or release-grade.
+The AArch64 runtime dependency set is bzip2 1.0.8, libffi 3.4.4, OpenSSL 3.5.9, SQLite 3.50.4, and XZ 5.2.5. Their source archives and SHA-256 digests are pinned in the matrix, using CPython 3.13.18's authoritative Misc/externals.spdx.json manifest as the provenance reference. Frostwork will build these sources itself with the pinned NDK; it will not consume the precompiled Chaquopy dependency archives as runtime inputs.
 
 The upstream Chaquopy build scripts are a technical reference for the legacy CPython branches only. Frostwork will own its build driver, environment validation, toolchain selection, dependency graph, artifact layout, ABI probing, and test gates. No Chaquopy runtime binary or wheel is silently substituted for a Frostwork-built runtime.
 
 ## Build and verification gates
 
 1. Verify every CPython source archive SHA-256 before extraction.
-2. Verify every native dependency artifact SHA-256 before extraction.
-3. Build the ARM64 runtime with NDK r30 and the pinned Android API target.
-4. Probe the resulting runtime for sys.platform, machine/target ABI, SOABI, EXT_SUFFIX, MULTIARCH, sysconfig paths, compiler, and linker.
-5. Produce the runtime package and run the Android testbed.
-6. Build a CPython-version-matched native probe wheel.
-7. Install it using pip inside that Android runtime, import the extension, and compare its compiled ABI with the runtime.
-8. Repeat on a physical ARM64 device before marking device compatibility.
+2. Verify every native dependency source SHA-256 before extraction.
+3. Build the ARM64 dependencies with the NDK and pinned Android API target.
+4. Build the CPython runtime for aarch64-linux-android.
+5. Probe sys.platform, machine/target ABI, SOABI, EXT_SUFFIX, MULTIARCH, sysconfig paths, compiler, and linker.
+6. Produce the runtime package and run the Android testbed.
+7. Build a CPython-version-matched native probe wheel.
+8. Install it using pip inside that Android runtime, import the extension, and compare its compiled ABI with the runtime.
+9. Repeat on a physical ARM64 device before marking device compatibility.
 
-Until the Frostwork build drivers and dependency digests are complete, this matrix is planning-only. The verified 3.14/3.15 wheel pipeline remains the active baseline.
+All CPython and native dependency source hashes are now pinned. The matrix is source-pinned but not build-ready: Frostwork's dependency and CPython build drivers still need to be implemented and tested. The verified 3.14/3.15 wheel pipeline remains the active baseline.

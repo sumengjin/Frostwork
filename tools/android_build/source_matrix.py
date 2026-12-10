@@ -73,18 +73,12 @@ def validate_source_matrix(matrix: dict[str, Any]) -> None:
         raise SourceMatrixError("the Android runtime dependency set is incomplete")
     for item in dependencies:
         if not item.get("url", "").startswith(
-            "https://github.com/beeware/cpython-android-source-deps/releases/download/"
+            "https://github.com/python/cpython-source-deps/archive/refs/tags/"
         ):
             raise SourceMatrixError(f"unexpected source dependency URL: {item.get('name')}")
-        if item.get("asset") not in item["url"]:
-            raise SourceMatrixError(f"dependency asset URL does not match: {item.get('name')}")
-        digest = item.get("sha256")
-        if digest is None:
-            if item.get("digest_status") != "not-published-in-release-metadata":
-                raise SourceMatrixError(f"missing dependency digest status: {item.get('name')}")
-        elif not re.fullmatch(r"[0-9a-f]{64}", digest):
-            raise SourceMatrixError(f"invalid dependency SHA-256: {item.get('name')}")
-    if matrix.get("build_readiness", "").startswith("ready") and any(
-        item.get("sha256") is None for item in dependencies
-    ):
-        raise SourceMatrixError("source dependency digests are incomplete")
+        if item.get("archive") not in item["url"]:
+            raise SourceMatrixError(f"dependency archive URL does not match: {item.get('name')}")
+        if not re.fullmatch(r"[0-9a-f]{64}", item.get("sha256") or ""):
+            raise SourceMatrixError(f"dependency SHA-256 is missing or invalid: {item.get('name')}")
+    if matrix.get("dependency_source_reference") != "CPython v3.13.18 Misc/externals.spdx.json":
+        raise SourceMatrixError("dependency source hashes must identify their authoritative CPython SPDX manifest")
