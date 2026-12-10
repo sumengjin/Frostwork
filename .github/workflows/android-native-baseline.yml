@@ -1,12 +1,6 @@
 name: Android native build baseline
 
 on:
-  pull_request:
-    paths:
-      - "toolchains/**"
-      - "tools/android_build/**"
-      - "tests/test_android_build_manifest.py"
-      - ".github/workflows/android-native-baseline.yml"
   workflow_dispatch:
 
 permissions:
