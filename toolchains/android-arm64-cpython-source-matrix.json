@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "target": {
+    "platform": "android",
+    "architecture": "aarch64",
+    "android_abi": "arm64-v8a",
+    "minimum_api": 29,
+    "wheel_platform_tag": "android_29_arm64_v8a",
+    "autoconf_triplet": "aarch64-linux-android",
+    "libc": "bionic"
+  },
+  "android_ndk": {
+    "release": "r30",
+    "revision": "30.0.16248370",
+    "host": "linux-x86_64",
+    "compiler": "LLVM clang/clang++",
+    "linker": "LLD"
+  },
+  "source_dependencies": [
+    {
+      "name": "bzip2",
+      "release": "1.0.8-3",
+      "asset": "bzip2-1.0.8-3-aarch64-linux-android.tar.gz",
+      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/bzip2-1.0.8-3/bzip2-1.0.8-3-aarch64-linux-android.tar.gz",
+      "sha256": "2385f46e173d525f079946957c007000a8ad11d8496ba66bae99129183d74bd9"
+    },
+    {
+      "name": "libffi",
+      "release": "3.4.4-3",
+      "asset": "libffi-3.4.4-3-aarch64-linux-android.tar.gz",
+      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/libffi-3.4.4-3/libffi-3.4.4-3-aarch64-linux-android.tar.gz",
+      "sha256": null,
+      "digest_status": "not-published-in-release-metadata"
+    },
+    {
+      "name": "openssl",
+      "release": "3.5.9-0",
+      "asset": "openssl-3.5.9-0-aarch64-linux-android.tar.gz",
+      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/openssl-3.5.9-0/openssl-3.5.9-0-aarch64-linux-android.tar.gz",
+      "sha256": "bf115f29963d577e20a1595dac13baec7ccd559bf8a05f37659ba6b735a8778b"
+    },
+    {
+      "name": "sqlite",
+      "release": "3.53.4-0",
+      "asset": "sqlite-3.53.4-0-aarch64-linux-android.tar.gz",
+      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/sqlite-3.53.4-0/sqlite-3.53.4-0-aarch64-linux-android.tar.gz",
+      "sha256": "11dfa2e8360b3022fb5da98743273bee09559cb546bbd00398e1578fefb3b3db"
+    },
+    {
+      "name": "xz",
+      "release": "5.4.6-1",
+      "asset": "xz-5.4.6-1-aarch64-linux-android.tar.gz",
+      "url": "https://github.com/beeware/cpython-android-source-deps/releases/download/xz-5.4.6-1/xz-5.4.6-1-aarch64-linux-android.tar.gz",
+      "sha256": null,
+      "digest_status": "not-published-in-release-metadata"
+    }
+  ],
+  "runtimes": [
+    {
+      "version": "3.10.22",
+      "source_archive": "Python-3.10.22.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.10.22/Python-3.10.22.tgz",
+      "source_sha256": "9448b34d16f8e3db0964ac3ed9fb283197747543c2c021f283ffd2c8b7287357",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "end-of-life",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.11.18",
+      "source_archive": "Python-3.11.18.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tgz",
+      "source_sha256": "5f62711b12470fd435f83f1451c1b1ef4a179aebc715c716874b0967567d814e",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.12.16",
+      "source_archive": "Python-3.12.16.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tgz",
+      "source_sha256": "710c3e75dac8b2f258d9cd0f76e5c4c2e9175fac9e249c98901552f7cf33b7dd",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.13.18",
+      "source_archive": "Python-3.13.18.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz",
+      "source_sha256": "99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a",
+      "builder": "cpython-official-android-build-script",
+      "upstream_build_reference": "CPython Android/android.py",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    }
+  ],
+  "build_readiness": "planning-only: source archives are SHA-256 pinned; two dependency artifact digests remain to be established and Frostwork build drivers are not implemented"
+}

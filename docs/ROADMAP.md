@@ -77,14 +77,23 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 - [x] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
 - [x] Audit the first extension's ELF architecture, SONAME, and matching libpython DT_NEEDED entry. Full wheel metadata and RPATH/RUNPATH audits remain open.
 - [x] Import the extension and exercise its version-reporting API in each official Android testbed.
-- [ ] Build and audit a standards-compliant Android wheel with the exact CPython ABI and Android platform tag.
-- [ ] Install the wheel through pip in the official Android testbed.
+- [x] Build and audit a standards-compliant Android wheel with the exact CPython ABI and Android platform tag.
+- [x] Install the wheel through pip in the official Android testbed.
 - [ ] Repeat the install/import/API test on a physical ARM64 device.
 - [ ] Verify installation and uninstall through DroidPy's real pip/package-manager flow.
 
-**Verified CI:** [run 48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/runs/48662666480) passed both CPython 3.14.11 and 3.15.3 Android native-extension build/import jobs. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
+**Verified CI:** [run 48669809127](https://github.com/sumengjin/Frostwork/actions/runs/48669809127) passed all 20 jobs. Both CPython 3.14.11 and 3.15.3 Android jobs built an ABI-tagged wheel, installed it through pip inside Android, imported the extension, matched the compile-time Python ABI and runtime EXT_SUFFIX, and each passed 32 backend tests. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
 
-### Phase 5.3 — Self-owned ARM64 native builder
+### Phase 5.3 — Source-built CPython runtime expansion
+
+- [x] Pin official CPython source archives for 3.10.22, 3.11.18, 3.12.16, and 3.13.18 with SHA-256 digests.
+- [ ] Establish missing SHA-256 digests for the libffi and XZ Android dependency artifacts.
+- [ ] Implement Frostwork-owned legacy NDK cross-build driver for CPython 3.10–3.12.
+- [ ] Integrate CPython's official Android build entrypoint for 3.13.
+- [ ] Build all four runtimes, probe their ABIs, and repeat the Android pip/wheel/import proof.
+- [ ] Add physical ARM64 device validation for each supported runtime.
+
+### Phase 5.4 — Self-owned ARM64 native builder
 
 - [ ] Own Frostwork's ARM64 build driver, toolchain selection, environment isolation, dependency graph, and reproducible build recipes.
 - [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.

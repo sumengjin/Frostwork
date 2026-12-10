@@ -28,7 +28,7 @@ Each runtime URL, archive name, SHA-256, and libpython name is pinned in its ver
 
 ## Verified first C-extension proof
 
-CI run [48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/runs/48662666480) completed successfully. For both official Android CPython runtimes, it:
+CI run [48669809127](https://github.com/sumengjin/Frostwork/actions/runs/48669809127) completed successfully with all 20 jobs passing. For both official Android CPython runtimes, it:
 
 1. Compiled `frostwork_native_probe` with the pinned NDK r30 Clang driver for `aarch64-linux-android29`.
 2. Produced the exact runtime-specific extension filename:
@@ -37,7 +37,7 @@ CI run [48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/r
 3. Audited ELF machine = AArch64, SONAME = ABI-tagged output filename, and DT_NEEDED includes the matching `libpython3.14.so` or `libpython3.15.so`.
 4. Ran the Android runtime probe and imported the extension inside the official Android testbed. The extension's compile-time Python major/minor, `Py_GetVersion()`, and installed filename suffix matched the running interpreter.
 
-The first proof is now complete for CPython 3.14.11 and 3.15.3 in the managed testbed. It does not yet create or certify an installable wheel, audit all RPATH/RUNPATH and dynamic-symbol conditions, prove physical ARM64 hardware compatibility, or exercise DroidPy's package-manager lifecycle.
+The first end-to-end wheel proof is complete for CPython 3.14.11 and 3.15.3 in the managed testbed. CI builds a PEP 427 wheel, installs it through pip inside Android, imports the installed extension, and checks the compile-time Python version, Py_GetVersion(), and runtime EXT_SUFFIX. The two Android jobs each passed 32 backend tests. This does not yet complete the full RPATH/RUNPATH and dynamic-symbol audit, prove physical ARM64 hardware compatibility, or exercise DroidPy's package-manager lifecycle.
 
 ## Remaining verification boundary
 
@@ -56,3 +56,8 @@ The native probe now has a dedicated PEP 427 wheel packager. It emits exact CPyt
 The managed Android testbed receives the wheel in a separate wheelhouse and invokes pip from inside the Android interpreter with `--no-index --no-deps --target`. Because this managed testbed runs the ARM64-targeted app through x86_64 translation, the runner explicitly supplies the wheel's Android platform, CPython version, implementation, and ABI to pip. It then imports and exercises the installed extension. This is a real pip installation gate, distinct from direct-`.so` copying. If the runtime cannot bootstrap or execute pip, the job fails rather than silently treating file extraction as installation.
 
 This wheel proof remains deliberately narrow: it does not certify third-party package builds, physical ARM64 hardware, DroidPy's package manager, or full RPATH/RUNPATH/dynamic-symbol auditing.
+
+
+## CPython 3.10–3.13 source-build expansion
+
+The current Android wheel/pip/import proof is complete for the official CPython 3.14.11 and 3.15.3 Android runtimes. The source inputs for CPython 3.10.22, 3.11.18, 3.12.16, and 3.13.18 are now SHA-256 pinned in toolchains/android-arm64-cpython-source-matrix.json. The source-build plan is documented in ANDROID_RUNTIME_SOURCE_BUILD_MATRIX.md. It remains planning-only: Frostwork's legacy 3.10–3.12 build driver is not implemented, and the libffi/XZ dependency artifact digests still need to be established. Python 3.10.22 is end-of-life.
