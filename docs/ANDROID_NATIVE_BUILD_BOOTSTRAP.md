@@ -37,11 +37,11 @@ CI run [48669809127](https://github.com/sumengjin/Frostwork/actions/runs/4866980
 3. Audited ELF machine = AArch64, SONAME = ABI-tagged output filename, and DT_NEEDED includes the matching `libpython3.14.so` or `libpython3.15.so`.
 4. Ran the Android runtime probe and imported the extension inside the official Android testbed. The extension's compile-time Python major/minor, `Py_GetVersion()`, and installed filename suffix matched the running interpreter.
 
-The first end-to-end wheel proof is complete for CPython 3.14.11 and 3.15.3 in the managed testbed. CI builds a PEP 427 wheel, installs it through pip inside Android, imports the installed extension, and checks the compile-time Python version, Py_GetVersion(), and runtime EXT_SUFFIX. The two Android jobs each passed 32 backend tests. This does not yet complete the full RPATH/RUNPATH and dynamic-symbol audit, prove physical ARM64 hardware compatibility, or exercise DroidPy's package-manager lifecycle.
+The first end-to-end wheel proof is complete for CPython 3.14.11 and 3.15.3 in the managed testbed. CI builds a PEP 427 wheel, installs it through pip inside Android, imports the installed extension, and checks the compile-time Python version, Py_GetVersion(), and runtime EXT_SUFFIX. The two Android jobs each passed 32 backend tests. Physical ARM64 hardware compatibility and DroidPy's package-manager lifecycle remain outstanding.
 
 ## Remaining verification boundary
 
-1. Expand ELF auditing to RPATH/RUNPATH, dynamic dependencies, and unresolved-symbol policy.
+1. The first ELF policy gate now checks ELF64/AArch64/ET_DYN identity, retained section headers, SONAME, DT_NEEDED path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X load segments, 16 KiB PT_LOAD alignment, and records undefined dynamic imports. A complete dependency-export resolver and physical-device loader check remain open.
 2. Repeat the install/import/API test on a physical ARM64 device.
 3. Verify installation, upgrade, and uninstall through DroidPy's real pip/package-manager flow.
 4. Extend the builder to representative third-party C/C++ packages, then Rust/PyO3 packages, with reproducible dependency recipes.
@@ -55,7 +55,7 @@ The native probe now has a dedicated PEP 427 wheel packager. It emits exact CPyt
 
 The managed Android testbed receives the wheel in a separate wheelhouse and invokes pip from inside the Android interpreter with `--no-index --no-deps --target`. Because this managed testbed runs the ARM64-targeted app through x86_64 translation, the runner explicitly supplies the wheel's Android platform, CPython version, implementation, and ABI to pip. It then imports and exercises the installed extension. This is a real pip installation gate, distinct from direct-`.so` copying. If the runtime cannot bootstrap or execute pip, the job fails rather than silently treating file extraction as installation.
 
-This wheel proof remains deliberately narrow: it does not certify third-party package builds, physical ARM64 hardware, DroidPy's package manager, or full RPATH/RUNPATH/dynamic-symbol auditing.
+This wheel proof remains deliberately narrow: it does not certify third-party package builds, physical ARM64 hardware, or DroidPy's package manager. The static ELF gate is an initial policy audit; it records undefined dynamic imports but does not yet prove that every import is exported by the complete runtime dependency closure.
 
 
 ## CPython 3.10–3.13 source-build expansion

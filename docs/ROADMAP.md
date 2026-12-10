@@ -75,7 +75,7 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 ### Phase 5.2 — First native extension proof
 
 - [x] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
-- [x] Audit the first extension's ELF architecture, SONAME, and matching libpython DT_NEEDED entry. Full wheel metadata and RPATH/RUNPATH audits remain open.
+- [x] Audit ELF64/AArch64/ET_DYN identity, SONAME, matching libpython DT_NEEDED, dependency path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X segments, retained section headers, and 16 KiB PT_LOAD alignment. Undefined dynamic imports are reported; full dependency-export resolution remains open.
 - [x] Import the extension and exercise its version-reporting API in each official Android testbed.
 - [x] Build and audit a standards-compliant Android wheel with the exact CPython ABI and Android platform tag.
 - [x] Install the wheel through pip in the official Android testbed.

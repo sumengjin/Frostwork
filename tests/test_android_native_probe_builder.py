@@ -22,6 +22,7 @@ def test_compiler_command_targets_android_api_and_links_matching_libpython(tmp_p
     assert "--target=aarch64-linux-android29" in command
     assert "-lpython3.14" in command
     assert "-Wl,--no-undefined" in command
+    assert "-Wl,-z,max-page-size=16384" in command
     assert "-Wl,-soname,frostwork_native_probe.cpython-314-aarch64-linux-android.so" in command
 
 

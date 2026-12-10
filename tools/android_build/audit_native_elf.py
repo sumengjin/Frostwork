@@ -14,7 +14,7 @@ class ElfAuditError(ValueError):
 
 def _dynamic_values(output: str, tag: str) -> list[str]:
     pattern = re.compile(
-        rf"\\({re.escape(tag)}\\).*?(?:Shared library|Library soname|Library rpath|Library runpath): \\[([^]]*)\\]"
+        rf"\({re.escape(tag)}\).*?(?:Shared library|Library soname|Library rpath|Library runpath): \[([^\]]*)\]"
     )
     return pattern.findall(output)
 
@@ -25,32 +25,35 @@ def _load_segments(output: str) -> list[tuple[str, int]]:
         fields = line.split()
         if not fields or fields[0] != "LOAD":
             continue
-        if len(fields) < 2:
+        if len(fields) < 3:
             raise ElfAuditError("malformed PT_LOAD program header")
-        flags_index = next(
-            (index for index, field in enumerate(fields) if field in {"R", "RW", "RE", "RWE", "RX", "RWX"}),
-            None,
-        )
-        if flags_index is None or flags_index + 1 >= len(fields):
-            raise ElfAuditError("cannot parse PT_LOAD flags/alignment")
         try:
-            alignment = int(fields[flags_index + 1], 0)
+            alignment = int(fields[-1], 0)
         except ValueError as exc:
             raise ElfAuditError("invalid PT_LOAD alignment") from exc
-        segments.append((fields[flags_index], alignment))
+
+        flag_tokens: list[str] = []
+        for field in reversed(fields[:-1]):
+            if re.fullmatch(r"[RWE]+", field):
+                flag_tokens.append(field)
+            else:
+                break
+        if not flag_tokens:
+            raise ElfAuditError("cannot parse PT_LOAD flags/alignment")
+        flags = "".join(reversed(flag_tokens))
+        segments.append((flags, alignment))
     return segments
 
 
 def _undefined_symbols(output: str) -> list[str]:
     undefined: list[str] = []
     for line in output.splitlines():
-        if " UND " not in f" {line} ":
-            continue
         fields = line.split()
-        if fields:
-            name = fields[-1]
-            if name not in {"0", ""}:
-                undefined.append(name)
+        if "UND" not in fields:
+            continue
+        name = fields[-1] if fields else ""
+        if name and name != "0":
+            undefined.append(name)
     return sorted(set(undefined))
 
 
@@ -62,11 +65,11 @@ def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
         raise ElfAuditError("native extension must be ELF64")
     if "Data: 2's complement, little endian" not in header:
         raise ElfAuditError("native extension must be little-endian")
-    if not re.search(r"Type:\s+DYN\\b", header):
+    if not re.search(r"Type:\s+DYN\b", header):
         raise ElfAuditError("native extension must be an ELF shared object (ET_DYN)")
-    if not re.search(r"Machine:\s+AArch64\\b", header):
+    if not re.search(r"Machine:\s+AArch64\b", header):
         raise ElfAuditError("native extension is not ELF AArch64")
-    section_count = re.search(r"Number of section headers:\s*(\\d+)", header)
+    section_count = re.search(r"Number of section headers:\s*(\d+)", header)
     if not section_count or int(section_count.group(1)) <= 0:
         raise ElfAuditError("Android native libraries must retain ELF section headers")
     if declared_android_api < 29:
@@ -78,10 +81,10 @@ def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
     needed = _dynamic_values(dynamic, "NEEDED")
     if expected_libpython not in needed:
         raise ElfAuditError(f"DT_NEEDED must include {expected_libpython}")
-    if any("/" in name or "\\\\" in name or re.match(r"^[A-Za-z]:", name) for name in needed):
+    if any("/" in name or "\\" in name or re.match(r"^[A-Za-z]:", name) for name in needed):
         raise ElfAuditError("DT_NEEDED entries must be library SONAMEs, not build-host paths")
 
-    if re.search(r"\\(TEXTREL\\)", dynamic):
+    if re.search(r"\(TEXTREL\)", dynamic):
         raise ElfAuditError("DT_TEXTREL is forbidden for Android native extensions")
     if _dynamic_values(dynamic, "RPATH"):
         raise ElfAuditError("DT_RPATH is forbidden; use a relocatable DT_RUNPATH only when required")
@@ -101,9 +104,9 @@ def audit_native_elf(*, header: str, dynamic: str, program_headers: str,
             f"PT_LOAD alignment must be at least {minimum_load_alignment} bytes"
         )
 
-    undefined = _undefined_symbols(dynamic_symbols)
     if not dynamic_symbols.strip():
         raise ElfAuditError("dynamic symbol table inspection returned no output")
+    undefined = _undefined_symbols(dynamic_symbols)
 
     return {
         "status": "passed",
