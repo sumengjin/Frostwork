@@ -41,10 +41,9 @@
 
 ## Non-goals for the Android baseline
 
-- Requiring Rust, Cargo, Maturin, or a native compiler.
+- Requiring Rust, Cargo, Maturin, or a native compiler for Frostwork's own pure-Python core.
 - Claiming full parity before the relevant tests exist.
 - Breaking DroidPy's known-good `w3lib<2.6` fallback before the new integration is verified.
-
 
 ## Phase 4 — DroidPy package marketplace and storage lifecycle
 
@@ -60,20 +59,30 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 ## Phase 5 — Android native wheel and shared-library build system
 
-**Primary target: official CPython Android `aarch64-linux-android`, not the Termux Python ABI.** The current Termux-backed DroidPy environment remains a transitional compatibility target only. Keep Frostwork's own HTML extraction core pure Python; native compilation is a separate backend capability for packages that need it.
+**Primary target: official CPython Android `aarch64-linux-android`, not the Termux Python ABI.** Keep Frostwork's own HTML extraction core pure Python. Native compilation is a separate backend capability for third-party packages that need it.
 
-## Phase 5 — Android native wheel and shared-library build system
+### Phase 5.1 — Reproducible runtime and ABI baseline
 
-- [ ] Establish a pinned official CPython Android ARM64 baseline (Python patch version, SOABI, Android API level, NDK and compiler).
-- [ ] Build wheels tagged for the Android platform (for example `android_29_arm64_v8a` when the declared minimum API is 29); never rename or repack Linux/Termux wheels as Android wheels.
-- [ ] Link CPython extension modules against the matching official `libpython3.x.so` and validate their Bionic dependencies.
-- [ ] Test wheels using the official CPython Android testbed/emulator and separately record ARM64 physical-device verification.
-- [ ] Preserve a separately labeled Termux compatibility lane until DroidPy completes its runtime migration.
+- [x] Pin the official python.org CPython 3.14.11 Android ARM64 archive and SHA-256.
+- [x] Pin the initial Android API 29 / `arm64-v8a` wheel target and NDK r30 LTS baseline.
+- [x] Verify the archive digest, safe archive paths, and `libpython3.14.so` ELF64 AArch64 identity in CI.
+- [x] Define official-PyPI-first compatibility tiers and prohibit relabeling Linux or Termux wheels.
+- [ ] Run the exact-runtime probe and record the actual SOABI, extension suffix, sysconfig platform, and compiler/linker flags.
+- [ ] Confirm the official runtime in the Android testbed and on a physical ARM64 device.
 
-- [ ] Add an Android ARM64 build backend that obtains source distributions when no compatible wheel exists; never attempt to convert an x86_64 binary wheel into ARM64 by renaming or repacking it.
-- [ ] Build native extensions from source with the matching Android/Termux toolchain and Python ABI, including C, C++, and Rust projects where their upstream build systems permit it.
-- [ ] Build or port compatible native dependencies as Android ARM64 shared libraries; use Bionic/Android APIs or explicit compatibility shims rather than assuming glibc binaries are loadable on Android.
-- [ ] Record each build's source hash, compiler/toolchain versions, Android API level, Python ABI, dependency graph, build flags, and resulting wheel/shared-library hashes.
-- [ ] Validate produced wheels by installing and exercising their core APIs on Android ARM64; Linux CI success alone must not mark a package Android-compatible.
-- [ ] Cache successful wheels and shared libraries by full ABI/toolchain/dependency key; invalidate safely when any key changes.
-- [ ] Report unsupported system APIs and missing native dependencies clearly, and fall back to pure-Python alternatives where practical.
+### Phase 5.2 — First native extension proof
+
+- [ ] Build a minimal C extension against the probed CPython ABI and link it to the matching `libpython3.14.so`.
+- [ ] Audit wheel tags, ELF architecture, SONAME, DT_NEEDED, RPATH/RUNPATH, and unresolved symbols.
+- [ ] Install, import, and exercise the extension in the official Android testbed.
+- [ ] Repeat the install/import/API test on a physical ARM64 device.
+- [ ] Verify installation and uninstall through DroidPy's real pip/package-manager flow.
+
+### Phase 5.3 — Self-owned ARM64 native builder
+
+- [ ] Own Frostwork's ARM64 build driver, toolchain selection, environment isolation, dependency graph, and reproducible build recipes.
+- [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
+- [ ] Add C++, Rust/Cargo/PyO3, and custom shared-library build paths when real package demand requires them.
+- [ ] Build, audit, cache, and publish Android wheels with complete ABI/toolchain provenance.
+- [ ] Keep Termux as an explicit final fallback lane, never as an implicit source of official Android wheels.
+
