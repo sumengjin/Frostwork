@@ -103,6 +103,21 @@ def test_safe_extract_source_tarball_extracts_regular_files(tmp_path):
     assert (output / "Python-3.13.18" / "README").read_bytes() == b"ok"
 
 
+def test_safe_extract_source_tarball_ignores_root_directory_entries(tmp_path):
+    archive = tmp_path / "root-entry.tgz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        root = tarfile.TarInfo(".")
+        root.type = tarfile.DIRTYPE
+        bundle.addfile(root)
+        info = tarfile.TarInfo("Python-3.13.18/README")
+        payload = b"ok"
+        info.size = len(payload)
+        bundle.addfile(info, io.BytesIO(payload))
+
+    output = safe_extract_source_tarball(archive, tmp_path / "out")
+    assert (output / "Python-3.13.18" / "README").read_bytes() == b"ok"
+
+
 @pytest.mark.parametrize("name", ["../escape", "/absolute", "C:/escape", "dir\\..\\escape"])
 def test_safe_extract_source_tarball_rejects_unsafe_paths(tmp_path, name):
     archive = tmp_path / "unsafe.tgz"
