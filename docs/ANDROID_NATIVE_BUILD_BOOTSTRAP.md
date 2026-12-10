@@ -26,17 +26,26 @@ Each runtime URL, archive name, SHA-256, and libpython name is pinned in its ver
 - A Linux manylinux wheel or a Termux wheel must never be renamed and treated as an official CPython Android wheel.
 - Rust build scripts must use the NDK clang driver for aarch64-linux-android rather than a host linker.
 
-## Verification boundary
+## Verified first C-extension proof
 
-The archive gate proves that each pinned download is intact and contains the expected ELF64 AArch64 libpython. Phase 5.2 adds a deliberately small first proof: compile a C extension against the exact runtime headers and matching libpython using the pinned NDK r30 at Android API 29, audit its ELF machine/SONAME/DT_NEEDED, then import it in the official Android testbed. This is an ABI smoke test, not a general-purpose package builder or a wheel certification. The remaining gates are:
+CI run [48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/runs/48662666480) completed successfully. For both official Android CPython runtimes, it:
 
-1. Official runtime archive and AArch64 ELF verification for each supported CPython minor.
-2. Exact SOABI and Python configuration probe in each official CPython Android testbed.
-3. Minimal C extension build, explicit matching libpython link, ELF audit, and import/API test in the Android testbed.
-4. Minimal C++ extension build using the same Android ABI.
-5. Minimal Rust/PyO3 extension build using Cargo and the NDK linker.
-6. Wheel metadata and ELF dependency audit.
-7. Official Android testbed/emulator verification.
-8. ARM64 physical-device and DroidPy package-flow verification.
+1. Compiled `frostwork_native_probe` with the pinned NDK r30 Clang driver for `aarch64-linux-android29`.
+2. Produced the exact runtime-specific extension filename:
+   - `frostwork_native_probe.cpython-314-aarch64-linux-android.so`
+   - `frostwork_native_probe.cpython-315-aarch64-linux-android.so`
+3. Audited ELF machine = AArch64, SONAME = ABI-tagged output filename, and DT_NEEDED includes the matching `libpython3.14.so` or `libpython3.15.so`.
+4. Ran the Android runtime probe and imported the extension inside the official Android testbed. The extension's compile-time Python major/minor, `Py_GetVersion()`, and installed filename suffix matched the running interpreter.
 
-The checked-in baselines remain marked not device verified until the final gates pass.
+The first proof is now complete for CPython 3.14.11 and 3.15.3 in the managed testbed. It does not yet create or certify an installable wheel, audit all RPATH/RUNPATH and dynamic-symbol conditions, prove physical ARM64 hardware compatibility, or exercise DroidPy's package-manager lifecycle.
+
+## Remaining verification boundary
+
+1. Build a standards-compliant Android wheel with exact CPython ABI and PEP 738 platform tags.
+2. Audit wheel metadata/filename agreement, ELF architecture, SONAME, DT_NEEDED, RPATH/RUNPATH, and unresolved symbols.
+3. Install the wheel through pip in the official Android testbed, then import and exercise it.
+4. Repeat the install/import/API test on a physical ARM64 device.
+5. Verify installation, upgrade, and uninstall through DroidPy's real pip/package-manager flow.
+6. Extend the builder to representative third-party C/C++ packages, then Rust/PyO3 packages, with reproducible dependency recipes.
+
+The checked-in baselines remain marked not device verified until the physical-device gates pass.

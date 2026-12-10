@@ -69,16 +69,20 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 - [x] Define official-PyPI-first compatibility tiers and prohibit relabeling Linux or Termux wheels.
 - [x] Run the exact-runtime probe inside both official Android CPython versions and record SOABI, extension suffix, sysconfig platform, Android API, and compiler/linker configuration in the managed Android testbed.
 - [ ] Confirm both official runtimes on a native ARM64 physical Android device.
- 
+
 **Probe boundary:** the successful managed-testbed runs execute the ARM64-targeted Android test app through x86_64 emulator translation. The interpreter reports ARM64 SOABI/MULTIARCH/extension suffix, while `platform.machine()` and the sysconfig platform string reflect the translated x86_64 execution environment. The probe identifies the target architecture separately and passes its Android-runtime checks. The observed runtime build configuration exposes Android API 24 and NDK r27.3.13750724; these are facts about the tested CPython runtime, not a replacement for the separately pinned API 29 / NDK r30 wheel-build target. Physical ARM64 confirmation remains outstanding.
 
 ### Phase 5.2 — First native extension proof
 
-- [ ] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
-- [ ] Audit wheel tags, ELF architecture, SONAME, DT_NEEDED, RPATH/RUNPATH, and unresolved symbols.
-- [ ] Install, import, and exercise each extension in the official Android testbed.
+- [x] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
+- [x] Audit the first extension's ELF architecture, SONAME, and matching libpython DT_NEEDED entry. Full wheel metadata and RPATH/RUNPATH audits remain open.
+- [x] Import the extension and exercise its version-reporting API in each official Android testbed.
+- [ ] Build and audit a standards-compliant Android wheel with the exact CPython ABI and Android platform tag.
+- [ ] Install the wheel through pip in the official Android testbed.
 - [ ] Repeat the install/import/API test on a physical ARM64 device.
 - [ ] Verify installation and uninstall through DroidPy's real pip/package-manager flow.
+
+**Verified CI:** [run 48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/runs/48662666480) passed both CPython 3.14.11 and 3.15.3 Android native-extension build/import jobs. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
 
 ### Phase 5.3 — Self-owned ARM64 native builder
 

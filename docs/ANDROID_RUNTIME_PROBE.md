@@ -16,7 +16,7 @@ A strict pass requires CPython, an Android sysconfig platform, an ARM64 target A
 
 ## Verified managed-testbed results
 
-Both pinned official runtimes completed the exact-runtime probe in the managed Android testbed. The successful CI run is [48658679695](https://github.com/sumengjin/Frostwork/actions/runs/48658679695).
+Both pinned official runtimes completed the exact-runtime probe in the managed Android testbed. The initial runtime-only CI run is [48658679695](https://github.com/sumengjin/Frostwork/actions/runs/48658679695). The subsequent native-extension build/import verification is [48662666480, attempt 2](https://github.com/sumengjin/Frostwork/actions/runs/48662666480).
 
 | Runtime fact | CPython 3.14 | CPython 3.15 |
 |---|---|---|
@@ -36,12 +36,23 @@ Both pinned official runtimes completed the exact-runtime probe in the managed A
 
 The emulator executes an ARM64-targeted Android test APK through x86_64 native-code translation. Consequently, `platform.machine()` and the sysconfig platform string describe the translated execution environment, while SOABI, MULTIARCH, extension suffix, and the runner's explicit target-ABI detection identify the ARM64 target. This is why the probe reports execution mode and target architecture separately.
 
-The runtime exposes API 24 and compiler drivers targeting `aarch64-linux-android24`. These are observed properties of the tested official CPython runtime build. They do **not** change the independently pinned initial Frostwork wheel target of Android API 29 / `arm64-v8a` with NDK r30 LTS. Before the first native extension build, reconcile the runtime's API 24 build configuration with the API 29 wheel target and verify that the chosen link/runtime arrangement is valid; do not silently lower the wheel tag or substitute the runtime's NDK for the pinned build toolchain.
+The runtime exposes API 24 and compiler drivers targeting `aarch64-linux-android24`. These are observed properties of the tested official CPython runtime build. They do **not** change the independently pinned initial Frostwork wheel target of Android API 29 / `arm64-v8a` with NDK r30 LTS. The first C extension was compiled against the pinned API 29 target and imported successfully in both managed Android testbeds.
+
+## First native C-extension proof
+
+The native-extension job built the following modules with NDK r30 Clang:
+
+- `frostwork_native_probe.cpython-314-aarch64-linux-android.so`
+- `frostwork_native_probe.cpython-315-aarch64-linux-android.so`
+
+For both outputs, CI checked ELF AArch64 identity, the ABI-specific SONAME, and a DT_NEEDED entry for the matching `libpythonX.Y.so`. Inside each official Android testbed, the module imported successfully; its compile-time CPython major/minor, `Py_GetVersion()`, and `sysconfig.EXT_SUFFIX` matched the running interpreter.
+
+This is a first C-extension build/import proof, not an installable wheel certification. The testbed's Gradle wrapper may emit a non-fatal `error: closed` diagnostic while the runner continues and reports the runtime and extension markers; use the completed CI job and explicit markers as evidence, not that diagnostic by itself.
 
 ## What this proves — and what it does not
 
-- Proven: both official CPython versions start inside the managed Android testbed and expose the expected ARM64 CPython ABI metadata; the strict runtime probes pass.
-- Not proven: execution on a native ARM64 physical device, native extension compilation, wheel metadata/ELF correctness, successful extension import, or DroidPy package-manager lifecycle.
-- The testbed wrapper emitted a Gradle `error: closed` message even though the runtime probe emitted its valid JSON report and the CI jobs completed successfully. Treat this result as runtime-facts evidence, not as a claim that a complete Android instrumentation suite passed.
+- Proven: both official CPython versions start inside the managed Android testbed, expose the expected ARM64 CPython ABI metadata, and load a matching NDK-built C extension linked to the matching libpython.
+- Not proven: execution on a native ARM64 physical device, standards-compliant wheel metadata/tag acceptance, comprehensive RPATH/RUNPATH and dynamic-symbol auditing, or DroidPy package-manager lifecycle.
+- The testbed is using x86_64 emulator translation for the ARM64-targeted app. It is not a physical ARM64 device test.
 
-The next gate is a minimal C extension built against each reported ABI, linked to the matching libpython, statically audited, and installed/imported/exercised in the official Android testbed. Physical ARM64 device verification and DroidPy's real package-manager install/uninstall flow remain separate required gates.
+The next gate is a standards-compliant Android wheel: package the extension with the correct CPython ABI and Android platform tags, audit its metadata and ELF dependencies, then install it through pip in the Android testbed. Physical ARM64 device verification and DroidPy's real package-manager install/uninstall flow remain separate required gates.
