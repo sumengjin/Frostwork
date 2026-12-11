@@ -46,6 +46,8 @@ def _record(files, record):
     out = io.StringIO(newline="")
     writer = csv.writer(out, lineterminator="\n")
     for name, data in sorted(files.items()):
+        if name == record:
+            continue
         writer.writerow((name, _hash(data), str(len(data))))
     writer.writerow((record, "", ""))
     return out.getvalue().encode()
@@ -107,13 +109,34 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         pr = [p for p in py.iterdir() if p.is_dir() and (p/"pyproject.toml").is_file()]
         if len(lr)!=1 or len(pr)!=1: raise NativeBuildError("unexpected upstream sdist layout")
         build_libyaml(lr[0], prefix, clang, ar, api)
+        # PyYAML has a custom build_ext class. Patch only its compiler command
+        # selection so host sysconfig cannot leak an x86_64 compiler/linker.
+        setup_py = pr[0] / "setup.py"
+        setup_text = setup_py.read_text(encoding="utf-8")
+        build_method = "    def build_extensions(self):\n        self.check_extensions_list(self.extensions)\n"
+        target_build_method = (
+            "    def build_extensions(self):\n"
+            "        import shlex\n"
+            "        cc = shlex.split(os.environ['FROSTWORK_ANDROID_CC'])\n"
+            "        linker = shlex.split(os.environ['FROSTWORK_ANDROID_LINKER'])\n"
+            "        self.compiler.set_executable('compiler', cc)\n"
+            "        self.compiler.set_executable('compiler_so', cc + ['-fPIC'])\n"
+            "        self.compiler.set_executable('linker_so', linker)\n"
+            "        self.check_extensions_list(self.extensions)\n"
+        )
+        if setup_text.count(build_method) != 1:
+            raise NativeBuildError("PyYAML setup.py build_ext patch anchor changed; refusing an unsafe patch")
+        setup_py.write_text(setup_text.replace(build_method, target_build_method), encoding="utf-8")
         cp = "cp" + python_minor.replace(".", "")
         suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
         soname = "_yaml" + suffix
         target = f"--target=aarch64-linux-android{api}"
         env = os.environ.copy()
         env.update({
-            "CC": f"{clang} {target}", "CFLAGS": "-fPIC -O2",
+            "CC": f"{clang} {target}",
+            "FROSTWORK_ANDROID_CC": f"{clang} {target}",
+            "FROSTWORK_ANDROID_LINKER": f"{clang} {target} -shared -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,{soname}",
+            "CFLAGS": "-fPIC -O2",
             "CPPFLAGS": f"-I{prefix/'include'}",
             "LDSHARED": f"{clang} {target} -shared -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,{soname}",
             "LDFLAGS": "", "LD_RUN_PATH": "", "PYYAML_FORCE_LIBYAML": "1",
