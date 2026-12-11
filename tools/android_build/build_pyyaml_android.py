@@ -87,6 +87,38 @@ def retag_wheel(wheel, python_minor, api):
     temp.replace(dest)
     return dest, new
 
+def _patch_pyyaml_setup_py(setup_py):
+    """Force PyYAML's custom build_ext to use only target headers and libraries."""
+    setup_py = Path(setup_py)
+    setup_text = setup_py.read_text(encoding="utf-8")
+    build_method = "    def build_extensions(self):\\n        self.check_extensions_list(self.extensions)\\n"
+    target_build_method = (
+        "    def build_extensions(self):\\n"
+        "        import shlex\\n"
+        "        cc = shlex.split(os.environ['FROSTWORK_ANDROID_CC'])\\n"
+        "        linker = shlex.split(os.environ['FROSTWORK_ANDROID_LINKER'])\\n"
+        "        target_includes = os.environ['FROSTWORK_ANDROID_INCLUDE_DIRS'].split(os.pathsep)\\n"
+        "        target_libraries = os.environ['FROSTWORK_ANDROID_LIBRARY_DIRS'].split(os.pathsep)\\n"
+        "        self.include_dirs = list(target_includes)\\n"
+        "        self.library_dirs = list(target_libraries)\\n"
+        "        self.rpath = []\\n"
+        "        self.compiler.include_dirs = list(target_includes)\\n"
+        "        self.compiler.library_dirs = list(target_libraries)\\n"
+        "        self.compiler.runtime_library_dirs = []\\n"
+        "        self.compiler.set_executable('compiler', cc)\\n"
+        "        self.compiler.set_executable('compiler_so', cc + ['-fPIC'])\\n"
+        "        self.compiler.set_executable('linker_so', linker)\\n"
+        "        for ext in self.extensions:\\n"
+        "            ext.include_dirs = list(target_includes)\\n"
+        "            ext.library_dirs = list(target_libraries)\\n"
+        "            ext.runtime_library_dirs = []\\n"
+        "        self.check_extensions_list(self.extensions)\\n"
+    )
+    if setup_text.count(build_method) != 1:
+        raise NativeBuildError("PyYAML setup.py build_ext patch anchor changed; refusing an unsafe patch")
+    setup_py.write_text(setup_text.replace(build_method, target_build_method), encoding="utf-8")
+
+
 def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_archive, output_dir):
     if not re.fullmatch(r"3\.(14|15)", python_minor):
         raise NativeBuildError("only CPython 3.14/3.15 are enabled")
@@ -123,20 +155,7 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         # selection so host sysconfig cannot leak an x86_64 compiler/linker.
         setup_py = pr[0] / "setup.py"
         setup_text = setup_py.read_text(encoding="utf-8")
-        build_method = "    def build_extensions(self):\n        self.check_extensions_list(self.extensions)\n"
-        target_build_method = (
-            "    def build_extensions(self):\n"
-            "        import shlex\n"
-            "        cc = shlex.split(os.environ['FROSTWORK_ANDROID_CC'])\n"
-            "        linker = shlex.split(os.environ['FROSTWORK_ANDROID_LINKER'])\n"
-            "        self.compiler.set_executable('compiler', cc)\n"
-            "        self.compiler.set_executable('compiler_so', cc + ['-fPIC'])\n"
-            "        self.compiler.set_executable('linker_so', linker)\n"
-            "        self.check_extensions_list(self.extensions)\n"
-        )
-        if setup_text.count(build_method) != 1:
-            raise NativeBuildError("PyYAML setup.py build_ext patch anchor changed; refusing an unsafe patch")
-        setup_py.write_text(setup_text.replace(build_method, target_build_method), encoding="utf-8")
+        _patch_pyyaml_setup_py(setup_py)
         cp = "cp" + python_minor.replace(".", "")
         suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
         soname = "_yaml" + suffix
@@ -146,15 +165,17 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
             "CC": f"{clang} {target}",
             "FROSTWORK_ANDROID_CC": f"{clang} {target}",
             "FROSTWORK_ANDROID_LINKER": f"{clang} {target} -shared -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,{soname}",
+            "FROSTWORK_ANDROID_INCLUDE_DIRS": os.pathsep.join((str(prefix/"include"/f"python{python_minor}"), str(prefix/"include"))),
+            "FROSTWORK_ANDROID_LIBRARY_DIRS": str(prefix/"lib"),
             "CFLAGS": "-fPIC -O2",
-            "CPPFLAGS": f"-I{prefix/'include'}",
+            "CPPFLAGS": f"-I{prefix/'include'/f'python{python_minor}'} -I{prefix/'include'}",
             "LDSHARED": f"{clang} {target} -shared -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,{soname}",
             "LDFLAGS": "", "LD_RUN_PATH": "", "PYYAML_FORCE_LIBYAML": "1",
             "PYYAML_FORCE_CYTHON": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "PIP_NO_CACHE_DIR": "1"
         })
         for key in ("CPATH","C_INCLUDE_PATH","CPLUS_INCLUDE_PATH","LIBRARY_PATH"): env.pop(key,None)
-        config = {"include_dirs":[str(prefix/"include")],
+        config = {"include_dirs":[str(prefix/"include"/f"python{python_minor}"), str(prefix/"include")],
                   "library_dirs":[str(prefix/"lib")],
                   "libraries":[f"python{python_minor}"]}
         raw = root/"wheels"; raw.mkdir()

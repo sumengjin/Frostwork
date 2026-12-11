@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys, zipfile
 import pytest
-from tools.android_build.build_pyyaml_android import retag_wheel, build_pyyaml, NativeBuildError
+from tools.android_build.build_pyyaml_android import retag_wheel, build_pyyaml, NativeBuildError, _patch_pyyaml_setup_py
 
 def test_retag_pyyaml_wheel_and_rebuild_record(tmp_path):
     old="yaml/_yaml.cpython-314-x86_64-linux-gnu.so"; dist="pyyaml-6.0.4.dist-info"
@@ -24,3 +24,26 @@ def test_builder_rejects_mismatched_host_python(tmp_path):
     with pytest.raises(NativeBuildError,match="host Python must match"):
         build_pyyaml(prefix=tmp_path,ndk=tmp_path,python_minor=minor,api=29,
             pyyaml_archive=tmp_path/"p.tar.gz",libyaml_archive=tmp_path/"l.tar.gz",output_dir=tmp_path/"out")
+
+def test_pyyaml_build_ext_patch_removes_host_sysconfig_paths(tmp_path):
+    setup_py = tmp_path / "setup.py"
+    setup_py.write_text(
+        "    def build_extensions(self):\\n"
+        "        self.check_extensions_list(self.extensions)\\n",
+        encoding="utf-8",
+    )
+    _patch_pyyaml_setup_py(setup_py)
+    patched = setup_py.read_text(encoding="utf-8")
+    assert "self.compiler.library_dirs = list(target_libraries)" in patched
+    assert "self.compiler.include_dirs = list(target_includes)" in patched
+    assert "self.compiler.runtime_library_dirs = []" in patched
+    assert "ext.library_dirs = list(target_libraries)" in patched
+    assert "ext.include_dirs = list(target_includes)" in patched
+    assert "ext.runtime_library_dirs = []" in patched
+
+
+def test_pyyaml_build_ext_patch_fails_closed_when_upstream_changes(tmp_path):
+    setup_py = tmp_path / "setup.py"
+    setup_py.write_text("    def build_extensions(self):\\n        pass\\n", encoding="utf-8")
+    with pytest.raises(NativeBuildError, match="patch anchor changed"):
+        _patch_pyyaml_setup_py(setup_py)
