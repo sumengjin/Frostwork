@@ -28,8 +28,8 @@ def test_builder_rejects_mismatched_host_python(tmp_path):
 def test_pyyaml_build_ext_patch_removes_host_sysconfig_paths(tmp_path):
     setup_py = tmp_path / "setup.py"
     setup_py.write_text(
-        "    def build_extensions(self):\\n"
-        "        self.check_extensions_list(self.extensions)\\n",
+        "    def build_extensions(self):\n"
+        "        self.check_extensions_list(self.extensions)\n",
         encoding="utf-8",
     )
     _patch_pyyaml_setup_py(setup_py)
@@ -44,6 +44,6 @@ def test_pyyaml_build_ext_patch_removes_host_sysconfig_paths(tmp_path):
 
 def test_pyyaml_build_ext_patch_fails_closed_when_upstream_changes(tmp_path):
     setup_py = tmp_path / "setup.py"
-    setup_py.write_text("    def build_extensions(self):\\n        pass\\n", encoding="utf-8")
+    setup_py.write_text("    def build_extensions(self):\n        pass\n", encoding="utf-8")
     with pytest.raises(NativeBuildError, match="patch anchor changed"):
         _patch_pyyaml_setup_py(setup_py)
