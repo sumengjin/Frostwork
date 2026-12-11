@@ -226,7 +226,7 @@ jobs:
               filename="markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl"
               ;;
             "3.15")
-              url="https://files.pythonhosted.org/packages/a9/30/54d11f8ca027114898cab97421fb39e4ffd9ddf47cdbc44df2ec76722da9/markupsafe-3.0.4-cp315-cp315-android_24_arm64_v8a.whl"
+              url="https://files.pythonhosted.org/packages/a9/30/54d11c8ca027114898cab97421fb39e4ffd9ddf47cdbc44df2ec76722da9/markupsafe-3.0.4-cp315-cp315-android_24_arm64_v8a.whl"
               sha256="737c9c3981998eba27f11786f84fddcbabc74068b72a4a1f454ea02094b57b65"
               filename="markupsafe-3.0.4-cp315-cp315-android_24_arm64_v8a.whl"
               ;;
