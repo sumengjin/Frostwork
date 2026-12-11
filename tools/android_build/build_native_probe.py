@@ -25,7 +25,7 @@ def compiler_command(*, clang: Path, source: Path, output: Path,
         f"-I{include_dir}", f"-L{lib_dir}",
     ]
     if source.suffix.lower() in {".cc", ".cpp", ".cxx"}:
-        command.extend(["-std=c++17", "-stdlib=libc++"])
+        command.extend(["-std=c++17", "-stdlib=libc++", "-static-libstdc++"])
     command.extend([str(source), f"-lpython{major}.{minor}", "-o", str(output)])
     return command
 

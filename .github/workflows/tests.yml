@@ -177,7 +177,7 @@ jobs:
             ln -s "$sdkmanager_dir" "$ANDROID_HOME/cmdline-tools/latest"
           fi
           test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-      - name: Build and audit the first Android ARM64 C extension
+      - name: Build and audit the Android ARM64 C++17 extension
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cpython-release"

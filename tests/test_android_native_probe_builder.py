@@ -41,6 +41,7 @@ def test_cpp_compiler_command_uses_clangxx_and_cpp17(tmp_path):
     assert "--target=aarch64-linux-android29" in command
     assert "-std=c++17" in command
     assert "-stdlib=libc++" in command
+    assert "-static-libstdc++" in command
     assert "-lpython3.15" in command
 
 
