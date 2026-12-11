@@ -168,3 +168,17 @@ def test_runtime_probe_output_requires_pip_and_native_import_markers():
         require_native_extension=True,
         require_wheel_install=True,
     )
+
+
+def test_runtime_probe_runner_installs_and_exercises_pyyaml_wheel():
+    command = build_probe_command(
+        "python3",
+        "/tmp/cpython-android/android.py",
+        "/tmp/probe-site-packages",
+        package_wheel="/tmp/probe-site-packages/.wheelhouse/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl" in code
+    assert "FROSTWORK_ANDROID_PYYAML=success" in code
+    assert "yaml.CLoader" in code
+    assert "yaml.CDumper" in code
