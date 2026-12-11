@@ -119,7 +119,8 @@ def validate_native_probe_wheel(wheel: str | Path, *, python_minor: str,
             if set(names) not in (required, required | optional):
                 raise WheelBuildError(f"unexpected wheel contents: {sorted(set(names) ^ required)}")
             if f"{dist_info}/top_level.txt" in names:
-                if archive.read(f"{dist_info}/top_level.txt").decode("utf-8") != "frostwork_native_probe\\n":
+                top_level = archive.read(f"{dist_info}/top_level.txt").decode("utf-8")
+                if top_level.splitlines() != ["frostwork_native_probe"]:
                     raise WheelBuildError("top_level.txt does not match the extension module")
             metadata = archive.read(f"{dist_info}/METADATA").decode("utf-8")
             wheel_metadata = archive.read(f"{dist_info}/WHEEL").decode("utf-8")
