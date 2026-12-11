@@ -36,13 +36,16 @@ if minor != f"{sys.version_info.major}.{sys.version_info.minor}":
 class AndroidBuildExt(build_ext):
     def finalize_options(self):
         super().finalize_options()
-        # Never leak host Python headers into the Android cross-build.
+        # Never leak host Python headers, libraries, or runtime paths into the Android cross-build.
         self.include_dirs = []
+        self.library_dirs = []
+        self.rpath = []
 
     def build_extensions(self):
         for extension in self.extensions:
             extension.include_dirs = [include_dir]
             extension.library_dirs = [lib_dir]
+            extension.runtime_library_dirs = []
             extension.libraries = [f"python{minor}"]
             extension.extra_compile_args = ["-std=c++17", "-stdlib=libc++"]
             extension.extra_link_args = [

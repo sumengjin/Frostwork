@@ -59,7 +59,12 @@ def build_pep517_probe(*, prefix: str | Path, ndk: str | Path,
             "FROSTWORK_ANDROID_INCLUDE": str(include_dir),
             "FROSTWORK_ANDROID_LIB": str(lib_dir),
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+            "LDFLAGS": "",
+            "LD_RUN_PATH": "",
         })
+        # Prevent host build-runner include/library search paths leaking into the Android link.
+        for host_path_var in ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH"):
+            env.pop(host_path_var, None)
         command = [
             sys.executable, "-m", "pip", "wheel", "--no-deps",
             "--wheel-dir", str(wheelhouse), str(project),
