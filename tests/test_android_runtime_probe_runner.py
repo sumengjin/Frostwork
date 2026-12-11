@@ -182,3 +182,22 @@ def test_runtime_probe_runner_installs_and_exercises_pyyaml_wheel():
     assert "FROSTWORK_ANDROID_PYYAML=success" in code
     assert "yaml.CLoader" in code
     assert "yaml.CDumper" in code
+
+
+def test_runtime_probe_command_checks_native_extension_when_requested_even_without_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        native_extension=True,
+    )
+    assert "import frostwork_native_probe as native" in command[9]
+    assert "FROSTWORK_ANDROID_NATIVE_EXTENSION=" in command[9]
+
+
+def test_runtime_probe_runner_rejects_unexpected_native_wheel_filename():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError
+    with pytest.raises(ProbeRunnerError, match="unexpected native wheel filename"):
+        build_probe_command(
+            "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+            native_wheel="/tmp/not-a-valid-wheel.whl",
+        )

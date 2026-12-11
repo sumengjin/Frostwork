@@ -84,7 +84,7 @@ def build_probe_command(
             Path(selected_wheel).name,
         )
         if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
-            raise ProbeRunnerError(f"unexpected Android wheel filename: {Path(selected_wheel).name}")
+            raise ProbeRunnerError(f"unexpected native wheel filename: {Path(selected_wheel).name}")
         wheel_python = wheel_match.group(1)
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         wheel_platform = wheel_match.group(3)
@@ -112,7 +112,7 @@ def build_probe_command(
             "assert pip_status == 0, f'pip install failed: {pip_status}'; "
             "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
         )
-    if native_wheel is not None:
+    if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "
             "import frostwork_native_probe as native; "

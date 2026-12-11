@@ -96,10 +96,20 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         raise NativeBuildError("PEP 517 host Python must match target CPython minor")
     prefix, ndk = Path(prefix).resolve(), Path(ndk).resolve()
     prebuilt = ndk / "toolchains/llvm/prebuilt/linux-x86_64"
-    clang, ar, readelf = prebuilt/"bin/clang", prebuilt/"bin/llvm-ar", prebuilt/"bin/llvm-readelf"
+    clang, readelf = prebuilt/"bin/clang", prebuilt/"bin/llvm-readelf"
+    ar = prebuilt/"bin/llvm-ar"
+    if not ar.is_file():
+        # A host ar is a safe fallback for the generic archive container;
+        # it does not inspect or rewrite the ARM64 ELF members.
+        host_ar = shutil.which("ar")
+        ar = Path(host_ar) if host_ar else ar
     libpython = prefix/"lib"/f"libpython{python_minor}.so"
-    if any(not p.exists() for p in (clang, ar, readelf, libpython, prefix/"include"/f"python{python_minor}"/"Python.h", Path(pyyaml_archive), Path(libyaml_archive))):
-        raise NativeBuildError("required CPython, NDK, or source archive input is missing")
+    required = (clang, ar, readelf, libpython, prefix/"include"/f"python{python_minor}"/"Python.h", Path(pyyaml_archive), Path(libyaml_archive))
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise NativeBuildError("required PyYAML Android build inputs are missing: " + ", ".join(missing))
+    if not (prebuilt/"sysroot").is_dir():
+        raise NativeBuildError("Android NDK sysroot is missing: " + str(prebuilt/"sysroot"))
     output_dir = Path(output_dir); output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-pyyaml-") as tmp:
         root = Path(tmp); ly, py = root/"libyaml", root/"pyyaml"
