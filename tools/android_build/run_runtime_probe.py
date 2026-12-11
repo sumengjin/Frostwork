@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -75,20 +76,24 @@ def build_probe_command(
         "print('FROSTWORK_ANDROID_RUNTIME_PROBE=' + json.dumps(result, sort_keys=True)); "
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
-    if native_wheel is not None and package_wheel is not None:
-        raise ProbeRunnerError("choose either --native-wheel or --package-wheel")
-    selected_wheel = native_wheel if native_wheel is not None else package_wheel
-    if selected_wheel is not None:
+    selected_wheels = []
+    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel)):
+        if selected_wheel is None:
+            continue
         wheel_match = re.fullmatch(
             r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
             Path(selected_wheel).name,
         )
         if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
             raise ProbeRunnerError(f"unexpected native wheel filename: {Path(selected_wheel).name}")
-        wheel_python = wheel_match.group(1)
+        selected_wheels.append((wheel_kind, wheel_match, Path(selected_wheel).name))
+    if selected_wheels:
+        wheel_python = selected_wheels[0][1].group(1)
+        wheel_platform = selected_wheels[0][1].group(3)
+        if any(match.group(1) != wheel_python or match.group(3) != wheel_platform
+               for _, match, _ in selected_wheels):
+            raise ProbeRunnerError("Android wheels must target the same CPython ABI and platform")
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
-        wheel_platform = wheel_match.group(3)
-        wheel_filename = Path(selected_wheel).name
         probe_code += (
             "import ensurepip, os, sys, zipfile; "
             "from pathlib import Path, PurePosixPath; "
@@ -104,14 +109,18 @@ def build_probe_command(
             "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
             "sys.path.insert(0, pip_bootstrap); "
             "from pip._internal.cli.main import main as pip_main; "
-            "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
-            "pip_status = pip_main(['install', '--no-index', '--no-deps', "
-            "'--platform', " + repr(wheel_platform) + ", '--python-version', "
-            + repr(python_version) + ", '--implementation', 'cp', '--abi', "
-            + repr(wheel_python) + ", '--target', probe_site, wheel_path]); "
-            "assert pip_status == 0, f'pip install failed: {pip_status}'; "
-            "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
         )
+        for wheel_kind, _, wheel_filename in selected_wheels:
+            probe_code += (
+                "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
+                "pip_status = pip_main(['install', '--no-index', '--no-deps', "
+                "'--platform', " + repr(wheel_platform) + ", '--python-version', "
+                + repr(python_version) + ", '--implementation', 'cp', '--abi', "
+                + repr(wheel_python) + ", '--target', probe_site, wheel_path]); "
+                "assert pip_status == 0, f'pip install failed for " + wheel_kind + f": {pip_status}'; "
+                "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
+                + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
+            )
     if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "
@@ -155,6 +164,7 @@ def validate_probe_output(
     if require_native_extension or (require_wheel_install and not require_pyyaml):
         required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
     if require_pyyaml:
+        required.append("FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success")
         required.append("FROSTWORK_ANDROID_PYYAML=success")
     missing = [marker for marker in required if marker not in output]
     if missing:
@@ -162,6 +172,35 @@ def validate_probe_output(
             "Android testbed exited without required proof marker(s): "
             + ", ".join(missing)
         )
+
+
+def is_transient_testbed_failure(output: str) -> bool:
+    """Recognize infrastructure failures that are safe to retry, not build/test failures."""
+    lowered = output.lower()
+    return any(marker in lowered for marker in (
+        "status code 429", "http 429", "too many requests",
+        "adb: device offline", "error: closed",
+    ))
+
+
+def run_testbed_with_retries(
+    command: list[str], *, cwd: str | Path, max_attempts: int = 3,
+    run=subprocess.run, sleep=time.sleep,
+):
+    """Retry only known transient Maven throttling or emulator transport failures."""
+    for attempt in range(max_attempts):
+        completed = run(command, cwd=cwd, check=False,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        output = completed.stdout or ""
+        if output:
+            print(output, end="" if output.endswith("\\n") else "\\n")
+        if completed.returncode == 0 or not is_transient_testbed_failure(output):
+            return completed
+        if attempt + 1 < max_attempts:
+            delay = 5 * (2 ** attempt)
+            print(f"Transient Android testbed infrastructure failure (attempt {attempt + 1}/{max_attempts}); retrying in {delay}s.")
+            sleep(delay)
+    return completed
 
 
 def run_runtime_probe(
@@ -186,8 +225,8 @@ def run_runtime_probe(
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
-    if sum(value is not None for value in (native_extension_path, native_wheel_path, package_wheel_path)) > 1:
-        raise ProbeRunnerError("choose only one of --native-extension, --native-wheel, or --package-wheel")
+    if native_extension_path is not None and (native_wheel_path is not None or package_wheel_path is not None):
+        raise ProbeRunnerError("--native-extension cannot be combined with wheel installation")
     if native_extension_path is not None:
         native_extension_path = Path(native_extension_path)
         if not native_extension_path.is_file():
@@ -201,32 +240,24 @@ def run_runtime_probe(
         native_wheel=(site_packages / ".wheelhouse" / Path(native_wheel_path).name if native_wheel_path is not None else None),
         package_wheel=(site_packages / ".wheelhouse" / Path(package_wheel_path).name if package_wheel_path is not None else None),
     )
-    selected_path = native_wheel_path if native_wheel_path is not None else package_wheel_path
-    if selected_path is not None:
-        selected_path = Path(selected_path)
-        if not selected_path.is_file() or selected_path.suffix != ".whl":
-            raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {selected_path}")
-        wheelhouse = site_packages / ".wheelhouse"
+    wheelhouse = site_packages / ".wheelhouse"
+    selected_paths = [path for path in (native_wheel_path, package_wheel_path) if path is not None]
+    if selected_paths:
         wheelhouse.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(selected_path, wheelhouse / selected_path.name)
-    completed = subprocess.run(
-        command,
-        cwd=release_root,
-        check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+        for selected_path in selected_paths:
+            selected_path = Path(selected_path)
+            if not selected_path.is_file() or selected_path.suffix != ".whl":
+                raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {selected_path}")
+            shutil.copy2(selected_path, wheelhouse / selected_path.name)
+    completed = run_testbed_with_retries(command, cwd=release_root)
     output = completed.stdout or ""
-    if output:
-        print(output, end="" if output.endswith("\\n") else "\\n")
     if completed.returncode != 0:
         raise subprocess.CalledProcessError(
             completed.returncode, command, output=output
         )
     validate_probe_output(
         output,
-        require_native_extension=native_extension_path is not None,
+        require_native_extension=native_extension_path is not None or native_wheel_path is not None,
         require_wheel_install=native_wheel_path is not None or package_wheel_path is not None,
         require_pyyaml=package_wheel_path is not None,
     )
@@ -246,8 +277,8 @@ def main() -> int:
         parser.error(f"runtime archive does not exist: {args.archive}")
     if args.native_extension and not Path(args.native_extension).is_file():
         parser.error(f"native extension does not exist: {args.native_extension}")
-    if sum(value is not None for value in (args.native_extension, args.native_wheel, args.package_wheel)) > 1:
-        parser.error("choose only one native extension or wheel option")
+    if args.native_extension and (args.native_wheel or args.package_wheel):
+        parser.error("--native-extension cannot be combined with wheel installation")
     if args.native_wheel and not Path(args.native_wheel).is_file():
         parser.error(f"native wheel does not exist: {args.native_wheel}")
     if args.package_wheel and not Path(args.package_wheel).is_file():

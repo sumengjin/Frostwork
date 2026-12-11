@@ -201,3 +201,77 @@ def test_runtime_probe_runner_rejects_unexpected_native_wheel_filename():
             "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
             native_wheel="/tmp/not-a-valid-wheel.whl",
         )
+
+
+def test_runtime_probe_runner_can_install_both_android_wheels_in_one_testbed():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        native_wheel="/tmp/native/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+        package_wheel="/tmp/pyyaml/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert code.count("pip_main(['install'") == 2
+    assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_PYYAML=success" in code
+    assert "import frostwork_native_probe as native" in code
+    assert "import yaml" in code
+
+
+def test_runtime_probe_runner_retries_only_transient_infrastructure_failures():
+    from types import SimpleNamespace
+    from tools.android_build.run_runtime_probe import run_testbed_with_retries
+    attempts, delays = [], []
+
+    def fake_run(*args, **kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            return SimpleNamespace(returncode=1, stdout="Received status code 429: Too Many Requests")
+        return SimpleNamespace(returncode=0, stdout="FROSTWORK_ANDROID_RUNTIME_PROBE={}")
+
+    result = run_testbed_with_retries(["android.py", "test"], cwd="/tmp",
+                                      run=fake_run, sleep=delays.append)
+    assert result.returncode == 0
+    assert len(attempts) == 2
+    assert delays == [5]
+
+
+def test_runtime_probe_runner_does_not_retry_real_build_or_test_failures():
+    from types import SimpleNamespace
+    from tools.android_build.run_runtime_probe import run_testbed_with_retries
+    attempts = []
+
+    def fake_run(*args, **kwargs):
+        attempts.append(1)
+        return SimpleNamespace(returncode=1, stdout="undefined reference to yaml_parser_load")
+
+    result = run_testbed_with_retries(["android.py", "test"], cwd="/tmp",
+                                      run=fake_run, sleep=lambda _: None)
+    assert result.returncode == 1
+    assert len(attempts) == 1
+
+
+def test_runtime_probe_output_requires_native_and_pyyaml_install_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_NATIVE_EXTENSION"):
+        validate_probe_output(
+            "FROSTWORK_ANDROID_RUNTIME_PROBE={}\n"
+            "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\n"
+            "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success\n"
+            "FROSTWORK_ANDROID_PYYAML=success",
+            require_native_extension=True,
+            require_wheel_install=True,
+            require_pyyaml=True,
+        )
+    validate_probe_output(
+        "FROSTWORK_ANDROID_RUNTIME_PROBE={}\n"
+        "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\n"
+        "FROSTWORK_ANDROID_NATIVE_EXTENSION={}\n"
+        "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success\n"
+        "FROSTWORK_ANDROID_PYYAML=success",
+        require_native_extension=True,
+        require_wheel_install=True,
+        require_pyyaml=True,
+    )
