@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -42,6 +43,19 @@ class AndroidBuildExt(build_ext):
         self.rpath = []
 
     def build_extensions(self):
+        # Replace setuptools' host-configured compiler commands explicitly.
+        # Environment variables alone can leave the host interpreter's RUNPATH
+        # embedded by its sysconfig linker flags.
+        self.compiler.set_executable(
+            "compiler_so", shlex.split(required("FROSTWORK_ANDROID_CXX")) + ["-fPIC"]
+        )
+        self.compiler.set_executable(
+            "compiler_cxx", shlex.split(required("FROSTWORK_ANDROID_CXX")) + ["-fPIC"]
+        )
+        self.compiler.set_executable(
+            "linker_so", shlex.split(required("FROSTWORK_ANDROID_LINKER"))
+        )
+        print("FROSTWORK_PEP517_LINKER=" + repr(self.compiler.linker_so))
         for extension in self.extensions:
             extension.include_dirs = [include_dir]
             extension.library_dirs = [lib_dir]

@@ -28,5 +28,7 @@ def test_pep517_fixture_declares_pinned_isolated_backend():
     assert "class AndroidBdistWheel" in setup
     assert "self.library_dirs = []" in setup
     assert "self.rpath = []" in setup
+    assert 'self.compiler.set_executable(' in setup
+    assert '"linker_so"' in setup
     assert "extension.runtime_library_dirs = []" in setup
     assert "std=c++17" in setup
