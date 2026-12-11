@@ -1,0 +1,321 @@
+"""Run the ABI probe and optional native-extension proof in CPython's Android testbed."""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+
+
+class ProbeRunnerError(ValueError):
+    """Raised when an Android runtime package cannot be prepared for probing."""
+
+
+def extract_release(archive_path: str | Path, destination: str | Path) -> Path:
+    """Safely extract a python.org Android package and return its release root."""
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive_path, mode="r:gz") as bundle:
+        for member in bundle.getmembers():
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or ".." in path.parts:
+                raise ProbeRunnerError(f"unsafe path in Android runtime archive: {member.name}")
+        bundle.extractall(destination, filter="data")
+    candidates = [
+        path.parent for path in destination.rglob("android.py")
+        if path.is_file() and (path.parent / "prefix").is_dir()
+        and (path.parent / "testbed" / "app" / "build.gradle.kts").is_file()
+    ]
+    if len(candidates) != 1:
+        raise ProbeRunnerError(
+            "expected exactly one release root containing android.py, prefix/, "
+            f"and testbed/app/build.gradle.kts; found {len(candidates)}"
+        )
+    return candidates[0]
+
+
+def configure_testbed_for_arm64_translation(build_gradle_path: str | Path) -> None:
+    """Use Google APIs x86_64 with ARM64 translation for the managed testbed."""
+    build_gradle_path = Path(build_gradle_path)
+    lines = build_gradle_path.read_text(encoding="utf-8").splitlines()
+    matches = [i for i, line in enumerate(lines) if line.strip() == 'systemImageSource = "aosp_atd"']
+    if len(matches) != 1:
+        raise ProbeRunnerError(
+            "expected exactly one maxVersion AOSP ATD systemImageSource "
+            f"setting in {build_gradle_path}; found {len(matches)}"
+        )
+    index = matches[0]
+    indent = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+    lines[index:index + 1] = [
+        f'{indent}systemImageSource = "google_apis"',
+        f'{indent}testedAbi = "arm64-v8a"',
+    ]
+    build_gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def build_probe_command(
+    python_executable: str,
+    android_launcher: str | Path,
+    site_packages: str | Path,
+    *,
+    native_extension: bool = False,
+    native_wheel: str | Path | None = None,
+    package_wheel: str | Path | None = None,
+    markupsafe_wheel: str | Path | None = None,
+) -> list[str]:
+    """Build the official testbed invocation for runtime and optional C-extension probes."""
+    probe_code = (
+        "import json; "
+        "from frostwork_android_probe import collect_runtime_facts; "
+        "result = collect_runtime_facts(); "
+        "print('FROSTWORK_ANDROID_RUNTIME_PROBE=' + json.dumps(result, sort_keys=True)); "
+        "assert result['validation']['passed'], result['validation']['errors']; "
+    )
+    selected_wheels = []
+    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel)):
+        if selected_wheel is None:
+            continue
+        wheel_match = re.fullmatch(
+            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
+            Path(selected_wheel).name,
+        )
+        if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
+            raise ProbeRunnerError(f"unexpected native wheel filename: {Path(selected_wheel).name}")
+        selected_wheels.append((wheel_kind, wheel_match, Path(selected_wheel).name))
+    if selected_wheels:
+        wheel_python = selected_wheels[0][1].group(1)
+        if any(match.group(1) != wheel_python for _, match, _ in selected_wheels):
+            raise ProbeRunnerError("Android wheels must target the same CPython ABI")
+        python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
+        probe_code += (
+            "import ensurepip, os, sys, zipfile; "
+            "from pathlib import Path, PurePosixPath; "
+            "probe_site = os.path.dirname(os.path.abspath(sys.modules['frostwork_android_probe'].__file__)); "
+            "bundled_dir = Path(ensurepip.__file__).parent / '_bundled'; "
+            "pip_wheels = sorted(bundled_dir.glob('pip-*.whl')); "
+            "assert len(pip_wheels) == 1, f'expected one bundled pip wheel: {pip_wheels}'; "
+            "pip_bootstrap = os.path.join(probe_site, '.pip-bootstrap'); "
+            "os.makedirs(pip_bootstrap, exist_ok=True); "
+            "pip_archive = zipfile.ZipFile(pip_wheels[0]); "
+            "pip_names = pip_archive.namelist(); "
+            "assert all(not PurePosixPath(name).is_absolute() and '..' not in PurePosixPath(name).parts and not (len(name) > 1 and name[1] == ':') for name in pip_names), 'unsafe bundled pip wheel path'; "
+            "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
+            "sys.path.insert(0, pip_bootstrap); "
+            "from pip._internal.cli.main import main as pip_main; "
+        )
+        for wheel_kind, wheel_match, wheel_filename in selected_wheels:
+            wheel_platform = wheel_match.group(3)
+            probe_code += (
+                "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
+                "pip_status = pip_main(['install', '--no-index', '--no-deps', "
+                "'--platform', " + repr(wheel_platform) + ", '--python-version', "
+                + repr(python_version) + ", '--implementation', 'cp', '--abi', "
+                + repr(wheel_python) + ", '--target', probe_site, wheel_path]); "
+                "assert pip_status == 0, 'pip install failed for " + wheel_kind + ": ' + str(pip_status); "
+                "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
+                + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
+                + ("print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); " if wheel_kind == "markupsafe" else "")
+            )
+    if native_extension or native_wheel is not None:
+        probe_code += (
+            "import sys, sysconfig; "
+            "import frostwork_native_probe as native; "
+            "native_info = native.build_info(); "
+            "assert native_info['compile_major'] == sys.version_info.major; "
+            "assert native_info['compile_minor'] == sys.version_info.minor; "
+            "assert native_info['runtime_version'].startswith('.'.join(map(str, sys.version_info[:2])) + '.'); "
+            "assert native.__file__.endswith(sysconfig.get_config_var('EXT_SUFFIX')); "
+            "print('FROSTWORK_ANDROID_NATIVE_EXTENSION=' + json.dumps(native_info, sort_keys=True)); "
+        )
+    if package_wheel is not None:
+        probe_code += (
+            "import yaml; "
+            "assert yaml.__version__ == '6.0.4', yaml.__version__; "
+            "assert getattr(yaml, '__with_libyaml__', False), 'PyYAML C extension is not active'; "
+            "sample = {'frostwork': {'target': 'android-arm64', 'python': sys.version_info.minor}}; "
+            "encoded = yaml.dump(sample, Dumper=yaml.CDumper); "
+            "decoded = yaml.load(encoded, Loader=yaml.CLoader); "
+            "assert decoded == sample, (encoded, decoded); "
+            "print('FROSTWORK_ANDROID_PYYAML=success'); "
+        )
+    if markupsafe_wheel is not None:
+        probe_code += (
+            "import sysconfig; import markupsafe; "
+            "from markupsafe import Markup, escape; "
+            "import markupsafe._speedups as speedups; "
+            "assert str(escape('<tag>')) == '&lt;tag&gt;'; "
+            "assert isinstance(Markup('<b>safe</b>'), Markup); "
+            "assert speedups.__file__.endswith(sysconfig.get_config_var('EXT_SUFFIX')); "
+            "print('FROSTWORK_ANDROID_MARKUPSAFE=success'); "
+        )
+    probe_code += "raise SystemExit(0)"
+    return [
+        python_executable, str(android_launcher), "test", "--managed", "maxVersion",
+        "--site-packages", str(site_packages), "--", "-c", probe_code,
+    ]
+
+
+def validate_probe_output(
+    output: str,
+    *,
+    require_native_extension: bool = False,
+    require_wheel_install: bool = False,
+    require_pyyaml: bool = False,
+    require_markupsafe: bool = False,
+) -> None:
+    """Fail closed unless the Android testbed emitted every requested proof marker."""
+    required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
+    if require_wheel_install:
+        required.append("FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success")
+    if require_native_extension:
+        required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
+    if require_pyyaml:
+        required.append("FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success")
+        required.append("FROSTWORK_ANDROID_PYYAML=success")
+    if require_markupsafe:
+        required.append("FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success")
+        required.append("FROSTWORK_ANDROID_MARKUPSAFE=success")
+    missing = [marker for marker in required if marker not in output]
+    if missing:
+        raise ProbeRunnerError(
+            "Android testbed exited without required proof marker(s): "
+            + ", ".join(missing)
+        )
+
+
+def is_transient_testbed_failure(output: str) -> bool:
+    """Recognize infrastructure failures that are safe to retry, not build/test failures."""
+    lowered = output.lower()
+    return any(marker in lowered for marker in (
+        "status code 429", "http 429", "too many requests",
+        "adb: device offline", "error: closed",
+    ))
+
+
+def run_testbed_with_retries(
+    command: list[str], *, cwd: str | Path, max_attempts: int = 3,
+    run=subprocess.run, sleep=time.sleep,
+):
+    """Retry only known transient Maven throttling or emulator transport failures."""
+    for attempt in range(max_attempts):
+        completed = run(command, cwd=cwd, check=False,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        output = completed.stdout or ""
+        if output:
+            print(output, end="" if output.endswith("\\n") else "\\n")
+        if completed.returncode == 0 or not is_transient_testbed_failure(output):
+            return completed
+        if attempt + 1 < max_attempts:
+            delay = 5 * (2 ** attempt)
+            print(f"Transient Android testbed infrastructure failure (attempt {attempt + 1}/{max_attempts}); retrying in {delay}s.")
+            sleep(delay)
+    return completed
+
+
+def run_runtime_probe(
+    archive_path: str | Path,
+    probe_path: str | Path,
+    *,
+    python_executable: str | None = None,
+    temp_dir: str | Path,
+    native_extension_path: str | Path | None = None,
+    native_wheel_path: str | Path | None = None,
+    package_wheel_path: str | Path | None = None,
+    markupsafe_wheel_path: str | Path | None = None,
+) -> None:
+    """Run runtime and optional native-extension checks inside the Android testbed."""
+    python_executable = python_executable or sys.executable
+    temp_dir = Path(temp_dir)
+    release_dir = temp_dir / "release"
+    release_dir.mkdir(parents=True, exist_ok=True)
+    release_root = extract_release(archive_path, release_dir)
+    configure_testbed_for_arm64_translation(
+        release_root / "testbed" / "app" / "build.gradle.kts"
+    )
+    site_packages = temp_dir / "probe-site-packages"
+    site_packages.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
+    if native_extension_path is not None and (native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None):
+        raise ProbeRunnerError("--native-extension cannot be combined with wheel installation")
+    if native_extension_path is not None:
+        native_extension_path = Path(native_extension_path)
+        if not native_extension_path.is_file():
+            raise ProbeRunnerError(f"native extension does not exist: {native_extension_path}")
+        if not native_extension_path.name.startswith("frostwork_native_probe."):
+            raise ProbeRunnerError("native extension has an unexpected module filename")
+        shutil.copy2(native_extension_path, site_packages / native_extension_path.name)
+    command = build_probe_command(
+        python_executable, release_root / "android.py", site_packages,
+        native_extension=native_extension_path is not None,
+        native_wheel=(site_packages / ".wheelhouse" / Path(native_wheel_path).name if native_wheel_path is not None else None),
+        package_wheel=(site_packages / ".wheelhouse" / Path(package_wheel_path).name if package_wheel_path is not None else None),
+        markupsafe_wheel=(site_packages / ".wheelhouse" / Path(markupsafe_wheel_path).name if markupsafe_wheel_path is not None else None),
+    )
+    wheelhouse = site_packages / ".wheelhouse"
+    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path) if path is not None]
+    if selected_paths:
+        wheelhouse.mkdir(parents=True, exist_ok=True)
+        for selected_path in selected_paths:
+            selected_path = Path(selected_path)
+            if not selected_path.is_file() or selected_path.suffix != ".whl":
+                raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {selected_path}")
+            shutil.copy2(selected_path, wheelhouse / selected_path.name)
+    completed = run_testbed_with_retries(command, cwd=release_root)
+    output = completed.stdout or ""
+    if completed.returncode != 0:
+        raise subprocess.CalledProcessError(
+            completed.returncode, command, output=output
+        )
+    validate_probe_output(
+        output,
+        require_native_extension=native_extension_path is not None or native_wheel_path is not None,
+        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None,
+        require_pyyaml=package_wheel_path is not None,
+        require_markupsafe=markupsafe_wheel_path is not None,
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", required=True, help="Official python.org Android runtime tar.gz")
+    parser.add_argument("--probe", required=True, help="Path to tools/android_build/probe_runtime.py")
+    parser.add_argument("--native-extension", help="Optional ABI-tagged .so to import in the Android testbed")
+    parser.add_argument("--native-wheel", help="Optional Frostwork native probe wheel to install through pip")
+    parser.add_argument("--package-wheel", help="Optional upstream package wheel to install and exercise (PyYAML)")
+    parser.add_argument("--markupsafe-wheel", help="Optional official PyPI MarkupSafe Android ARM64 wheel")
+    args = parser.parse_args()
+    if not Path(args.probe).is_file():
+        parser.error(f"probe script does not exist: {args.probe}")
+    if not Path(args.archive).is_file():
+        parser.error(f"runtime archive does not exist: {args.archive}")
+    if args.native_extension and not Path(args.native_extension).is_file():
+        parser.error(f"native extension does not exist: {args.native_extension}")
+    if args.native_extension and (args.native_wheel or args.package_wheel or args.markupsafe_wheel):
+        parser.error("--native-extension cannot be combined with wheel installation")
+    if args.native_wheel and not Path(args.native_wheel).is_file():
+        parser.error(f"native wheel does not exist: {args.native_wheel}")
+    if args.package_wheel and not Path(args.package_wheel).is_file():
+        parser.error(f"package wheel does not exist: {args.package_wheel}")
+    if args.markupsafe_wheel and not Path(args.markupsafe_wheel).is_file():
+        parser.error(f"MarkupSafe wheel does not exist: {args.markupsafe_wheel}")
+    if not os.environ.get("ANDROID_HOME"):
+        parser.error("ANDROID_HOME must point to the installed Android SDK")
+    with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
+        run_runtime_probe(
+            args.archive, args.probe, temp_dir=temp,
+            native_extension_path=args.native_extension,
+            native_wheel_path=args.native_wheel,
+            package_wheel_path=args.package_wheel,
+            markupsafe_wheel_path=args.markupsafe_wheel,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

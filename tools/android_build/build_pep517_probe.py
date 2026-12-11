@@ -1,0 +1,147 @@
+"""Build a real setuptools PEP 517 C++ project for Android ARM64 and audit its wheel."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+from .audit_native_elf import ElfAuditError, audit_native_elf
+from .build_native_probe import _dependency_closure, _run_readelf, NativeBuildError
+from .build_native_probe_wheel import validate_native_probe_wheel
+
+
+def build_pep517_probe(*, prefix: str | Path, ndk: str | Path,
+                       python_minor: str, api: int, extension_suffix: str,
+                       project: str | Path, output_dir: str | Path) -> Path:
+    if not re.fullmatch(r"3\.(14|15)", python_minor):
+        raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
+    if api != 29:
+        raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
+    expected_suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
+    if extension_suffix != expected_suffix:
+        raise NativeBuildError("extension suffix does not match the target Android CPython ABI")
+    if f"{sys.version_info.major}.{sys.version_info.minor}" != python_minor:
+        raise NativeBuildError("PEP 517 build host Python must match the target CPython minor")
+
+    prefix, ndk = Path(prefix).resolve(), Path(ndk).resolve()
+    project, output_dir = Path(project).resolve(), Path(output_dir).resolve()
+    include_dir = prefix / "include" / f"python{python_minor}"
+    lib_dir = prefix / "lib"
+    libpython = lib_dir / f"libpython{python_minor}.so"
+    prebuilt = ndk / "toolchains" / "llvm" / "prebuilt" / "linux-x86_64"
+    bin_dir = prebuilt / "bin"
+    clang, clangxx, readelf = bin_dir / "clang", bin_dir / "clang++", bin_dir / "llvm-readelf"
+    for required in (include_dir / "Python.h", libpython, clang, clangxx, readelf,
+                     prebuilt / "sysroot", project / "pyproject.toml", project / "setup.py"):
+        if not required.exists():
+            raise NativeBuildError(f"required PEP 517 build input is missing: {required}")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="frostwork-pep517-") as temporary:
+        wheelhouse = Path(temporary) / "wheelhouse"
+        wheelhouse.mkdir()
+        env = os.environ.copy()
+        target = f"--target=aarch64-linux-android{api}"
+        env.update({
+            "CC": f"{clang} {target}",
+            "CXX": f"{clangxx} {target} -stdlib=libc++",
+            "LDSHARED": f"{clangxx} {target} -shared -stdlib=libc++ -static-libstdc++ -Wl,--no-undefined -Wl,-z,max-page-size=16384",
+            "LDCXXSHARED": f"{clangxx} {target} -shared -stdlib=libc++ -static-libstdc++ -Wl,--no-undefined -Wl,-z,max-page-size=16384",
+            "FROSTWORK_ANDROID_CXX": f"{clangxx} {target} -stdlib=libc++",
+            "FROSTWORK_ANDROID_LINKER": f"{clangxx} {target} -shared -stdlib=libc++ -static-libstdc++ -Wl,--no-undefined -Wl,-z,max-page-size=16384",
+            "FROSTWORK_ANDROID_PYTHON_MINOR": python_minor,
+            "FROSTWORK_ANDROID_API": str(api),
+            "FROSTWORK_ANDROID_PLATFORM_TAG": f"android_{api}_arm64_v8a",
+            "FROSTWORK_ANDROID_EXTENSION_SUFFIX": extension_suffix,
+            "FROSTWORK_ANDROID_INCLUDE": str(include_dir),
+            "FROSTWORK_ANDROID_LIB": str(lib_dir),
+            "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+            "LDFLAGS": "",
+            "LD_RUN_PATH": "",
+        })
+        # Prevent host build-runner include/library search paths leaking into the Android link.
+        for host_path_var in ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH"):
+            env.pop(host_path_var, None)
+        command = [
+            sys.executable, "-m", "pip", "wheel", "--no-deps",
+            "--wheel-dir", str(wheelhouse), str(project),
+        ]
+        subprocess.run(command, env=env, check=True, text=True)
+        wheels = list(wheelhouse.glob("*.whl"))
+        expected_wheel = (
+            f"frostwork_native_probe-0.1.0-cp{python_minor.replace('.', '')}-"
+            f"cp{python_minor.replace('.', '')}-android_{api}_arm64_v8a.whl"
+        )
+        if len(wheels) != 1 or wheels[0].name != expected_wheel:
+            raise NativeBuildError(
+                f"PEP 517 backend produced unexpected wheel(s): {[p.name for p in wheels]}"
+            )
+        wheel = wheels[0]
+        validate_native_probe_wheel(
+            wheel, python_minor=python_minor, platform_tag=f"android_{api}_arm64_v8a"
+        )
+        with zipfile.ZipFile(wheel) as archive:
+            extensions = [
+                name for name in archive.namelist()
+                if name.startswith("frostwork_native_probe.") and name.endswith(".so")
+            ]
+            if len(extensions) != 1:
+                raise NativeBuildError("PEP 517 wheel must contain exactly one native extension")
+            extension_name = extensions[0]
+            extension_data = archive.read(extension_name)
+
+        extracted = Path(temporary) / extension_name
+        extracted.write_bytes(extension_data)
+        dynamic = _run_readelf(readelf, "-d", "-W", target=extracted)
+        symbols = _run_readelf(readelf, "--dyn-syms", "-W", target=extracted)
+        needed = re.findall(r"\(NEEDED\).*?Shared library: \[([^\]]+)\]", dynamic)
+        dependency_symbols = _dependency_closure(
+            readelf=readelf, libpython=libpython, lib_dir=lib_dir,
+            ndk_sysroot=prebuilt / "sysroot", api=api, initial_needed=needed,
+        )
+        try:
+            report = audit_native_elf(
+                elf_data=extension_data, dynamic=dynamic, dynamic_symbols=symbols,
+                filename=extension_name, expected_libpython=f"libpython{python_minor}.so",
+                declared_android_api=api, dependency_symbol_tables=dependency_symbols,
+                minimum_load_alignment=16384,
+            )
+        except (ValueError, ElfAuditError) as exc:
+            raise NativeBuildError(str(exc)) from exc
+        report["source_language"] = "c++17"
+        report["build_backend"] = "setuptools.build_meta (PEP 517)"
+        report["build_isolation"] = True
+        report["wheel"] = wheel.name
+        print("FROSTWORK_PEP517_ANDROID_WHEEL=" + json.dumps(report, sort_keys=True))
+        destination = output_dir / wheel.name
+        destination.write_bytes(wheel.read_bytes())
+    print(f"FROSTWORK_PEP517_WHEEL_PATH={destination}")
+    return destination
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prefix", required=True)
+    parser.add_argument("--ndk", required=True)
+    parser.add_argument("--python-minor", required=True, choices=("3.14", "3.15"))
+    parser.add_argument("--api", type=int, default=29)
+    parser.add_argument("--extension-suffix", required=True)
+    parser.add_argument("--project", default="tests/fixtures/pep517_cpp_probe")
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args()
+    build_pep517_probe(
+        prefix=args.prefix, ndk=args.ndk, python_minor=args.python_minor,
+        api=args.api, extension_suffix=args.extension_suffix,
+        project=args.project, output_dir=args.output_dir,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

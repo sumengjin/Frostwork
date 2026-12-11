@@ -41,10 +41,9 @@
 
 ## Non-goals for the Android baseline
 
-- Requiring Rust, Cargo, Maturin, or a native compiler.
+- Requiring Rust, Cargo, Maturin, or a native compiler for Frostwork's own pure-Python core.
 - Claiming full parity before the relevant tests exist.
 - Breaking DroidPy's known-good `w3lib<2.6` fallback before the new integration is verified.
-
 
 ## Phase 4 — DroidPy package marketplace and storage lifecycle
 
@@ -60,20 +59,55 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 ## Phase 5 — Android native wheel and shared-library build system
 
-**Primary target: official CPython Android `aarch64-linux-android`, not the Termux Python ABI.** The current Termux-backed DroidPy environment remains a transitional compatibility target only. Keep Frostwork's own HTML extraction core pure Python; native compilation is a separate backend capability for packages that need it.
+**Primary target: official CPython Android `aarch64-linux-android`, not the Termux Python ABI.** Keep Frostwork's own HTML extraction core pure Python. Native compilation is a separate backend capability for third-party packages that need it.
 
-## Phase 5 — Android native wheel and shared-library build system
+### Phase 5.1 — Reproducible runtime and ABI baseline
 
-- [ ] Establish a pinned official CPython Android ARM64 baseline (Python patch version, SOABI, Android API level, NDK and compiler).
-- [ ] Build wheels tagged for the Android platform (for example `android_29_arm64_v8a` when the declared minimum API is 29); never rename or repack Linux/Termux wheels as Android wheels.
-- [ ] Link CPython extension modules against the matching official `libpython3.x.so` and validate their Bionic dependencies.
-- [ ] Test wheels using the official CPython Android testbed/emulator and separately record ARM64 physical-device verification.
-- [ ] Preserve a separately labeled Termux compatibility lane until DroidPy completes its runtime migration.
+- [x] Pin official python.org CPython 3.14.11 and 3.15.3 Android ARM64 archives and SHA-256 digests.
+- [x] Pin the initial Android API 29 / `arm64-v8a` wheel target and NDK r30 LTS baseline.
+- [x] Verify each archive digest, safe archive paths, and version-matched libpython ELF64 AArch64 identity in CI.
+- [x] Define official-PyPI-first compatibility tiers and prohibit relabeling Linux or Termux wheels.
+- [x] Run the exact-runtime probe inside both official Android CPython versions and record SOABI, extension suffix, sysconfig platform, Android API, and compiler/linker configuration in the managed Android testbed.
+- [ ] Confirm both official runtimes on a native ARM64 physical Android device.
 
-- [ ] Add an Android ARM64 build backend that obtains source distributions when no compatible wheel exists; never attempt to convert an x86_64 binary wheel into ARM64 by renaming or repacking it.
-- [ ] Build native extensions from source with the matching Android/Termux toolchain and Python ABI, including C, C++, and Rust projects where their upstream build systems permit it.
-- [ ] Build or port compatible native dependencies as Android ARM64 shared libraries; use Bionic/Android APIs or explicit compatibility shims rather than assuming glibc binaries are loadable on Android.
-- [ ] Record each build's source hash, compiler/toolchain versions, Android API level, Python ABI, dependency graph, build flags, and resulting wheel/shared-library hashes.
-- [ ] Validate produced wheels by installing and exercising their core APIs on Android ARM64; Linux CI success alone must not mark a package Android-compatible.
-- [ ] Cache successful wheels and shared libraries by full ABI/toolchain/dependency key; invalidate safely when any key changes.
-- [ ] Report unsupported system APIs and missing native dependencies clearly, and fall back to pure-Python alternatives where practical.
+**Probe boundary:** the successful managed-testbed runs execute the ARM64-targeted Android test app through x86_64 emulator translation. The interpreter reports ARM64 SOABI/MULTIARCH/extension suffix, while `platform.machine()` and the sysconfig platform string reflect the translated x86_64 execution environment. The probe identifies the target architecture separately and passes its Android-runtime checks. The observed runtime build configuration exposes Android API 24 and NDK r27.3.13750724; these are facts about the tested CPython runtime, not a replacement for the separately pinned API 29 / NDK r30 wheel-build target. Physical ARM64 confirmation remains outstanding.
+
+### Phase 5.2 — First native extension proof
+
+- [x] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
+- [x] Parse ELF64 headers/program headers directly and audit AArch64/ET_DYN identity, SONAME, matching libpython DT_NEEDED, dependency path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X segments, retained section headers, and 16 KiB PT_LOAD alignment.
+- [x] Resolve all required undefined dynamic imports against the exports in the recursively discovered `DT_NEEDED` dependency closure; report unresolved weak imports separately.
+- [x] Import the extension and exercise its version-reporting API in each official Android testbed.
+- [x] Build and audit a standards-compliant PEP 427 Android wheel with the exact CPython ABI and Android platform tag.
+- [x] Install the wheel through pip in the official Android testbed.
+- [x] Extend the native probe path to C++17 and statically link the NDK C++ runtime for this proof; verify the wheel installs and imports on both runtimes.
+- [ ] Repeat the install/import/API test on a physical ARM64 device.
+- [ ] Verify installation and uninstall through DroidPy's real pip/package-manager flow.
+
+**Verified CI:** [run 48669809127](https://github.com/sumengjin/Frostwork/actions/runs/48669809127) passed all 20 jobs for the first C extension and pip-installed wheel. The later C++17 extension and wheel proof is [run 48706660440](https://github.com/sumengjin/Frostwork/actions/runs/48706660440), also 20/20 successful. Both CPython 3.14.11 and 3.15.3 Android jobs compiled the C++17 extension, audited the ELF dependency closure (61 required symbols resolved), installed the ABI-tagged Android wheel through pip, and imported it with matching compile-time/runtime Python versions. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
+
+### Phase 5.3 — Source-built CPython runtime expansion
+
+- [x] Pin official CPython source archives for 3.10.22, 3.11.18, 3.12.16, and 3.13.18 with SHA-256 digests.
+- [x] Pin source archives and SHA-256 digests for bzip2, libffi, OpenSSL, SQLite, and XZ using CPython's SPDX manifest.
+- [ ] Implement Frostwork-owned NDK dependency builder and legacy CPython cross-build driver for 3.10–3.12.
+- [ ] Integrate CPython's official Android build entrypoint for 3.13.
+- [ ] Build all four runtimes, probe their ABIs, and repeat the Android pip/wheel/import proof.
+- [ ] Add physical ARM64 device validation for each supported runtime.
+
+### Phase 5.4 — Self-owned ARM64 native builder
+
+**Verified controlled PEP 517 milestone:** [run 48711683529](https://github.com/sumengjin/Frostwork/actions/runs/48711683529) passed all 20 jobs. The isolated setuptools fixture built a C++17 Android wheel for both CPython 3.14.11 and 3.15.3; both wheels passed ELF dependency/symbol auditing, installed through pip inside their Android testbeds, and imported with matching compile-time/runtime ABI markers. The runner now fails closed if the runtime, pip-install, or native-import proof markers are missing. This remains a controlled fixture proof, not yet a general adapter for arbitrary upstream projects or physical-device certification.
+
+- [x] Establish and verify the first C and C++17 NDK build drivers, ELF dependency audit, and ABI-tagged Android wheel proof for CPython 3.14/3.15.
+- [ ] Generalize the probe-specific driver into Frostwork-owned build orchestration with isolated build environments, dependency graphs, reproducible recipes, and provenance.
+- [x] Validate the initial isolated setuptools PEP 517 C++17 Android wheel proof in CI for CPython 3.14/3.15, including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
+- [x] Build the first real upstream PyPI native source package (PyYAML 6.0.4) for CPython 3.14/3.15: verify pinned PyYAML/LibYAML inputs, cross-compile LibYAML, invoke PyYAML's PEP 517 backend with Android-only include/library paths, audit and tag the Android wheels, then pip-install and exercise the LibYAML-backed loader/dumper in the Android testbeds.
+- [ ] Generalize the PEP 517 integration beyond this PyYAML recipe to representative upstream third-party projects and backend-specific cross-compilation adapters.
+- [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
+- [ ] Add Rust/Cargo/PyO3 and custom shared-library build paths when real package demand requires them.
+- [ ] Build, audit, cache, and publish Android wheels with complete ABI/toolchain provenance.
+- [ ] Keep Termux as an explicit final fallback lane, never as an implicit source of official Android wheels.
+
+
+**First real upstream PyPI package proof:** [run 48744923838](https://github.com/sumengjin/Frostwork/actions/runs/48744923838) passed all 19 jobs. PyYAML 6.0.4 and LibYAML 0.2.6 source archives were hash-verified; LibYAML was cross-compiled for Android ARM64; PyYAML's PEP 517 backend produced ABI-tagged wheels for CPython 3.14.11 and 3.15.3; both wheels passed ELF auditing, installed through pip, and passed the LibYAML-backed runtime checks. Each Android testbed job also completed its 75-test backend suite. The managed testbed uses x86_64 emulator translation for the ARM64-targeted Android test app, so this is not physical ARM64 device certification.
