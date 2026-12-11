@@ -80,11 +80,11 @@ def build_probe_command(
     selected_wheel = native_wheel if native_wheel is not None else package_wheel
     if selected_wheel is not None:
         wheel_match = re.fullmatch(
-            r"frostwork_native_probe-0\.1\.0-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
-            Path(native_wheel).name,
+            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
+            Path(selected_wheel).name,
         )
         if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
-            raise ProbeRunnerError(f"unexpected native wheel filename: {Path(native_wheel).name}")
+            raise ProbeRunnerError(f"unexpected Android wheel filename: {Path(selected_wheel).name}")
         wheel_python = wheel_match.group(1)
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         wheel_platform = wheel_match.group(3)
@@ -237,7 +237,8 @@ def main() -> int:
     parser.add_argument("--archive", required=True, help="Official python.org Android runtime tar.gz")
     parser.add_argument("--probe", required=True, help="Path to tools/android_build/probe_runtime.py")
     parser.add_argument("--native-extension", help="Optional ABI-tagged .so to import in the Android testbed")
-    parser.add_argument("--native-wheel", help="Optional Android wheel to install through pip in the Android testbed")
+    parser.add_argument("--native-wheel", help="Optional Frostwork native probe wheel to install through pip")
+    parser.add_argument("--package-wheel", help="Optional upstream package wheel to install and exercise (PyYAML)")
     args = parser.parse_args()
     if not Path(args.probe).is_file():
         parser.error(f"probe script does not exist: {args.probe}")
@@ -249,6 +250,8 @@ def main() -> int:
         parser.error("choose only one native extension or wheel option")
     if args.native_wheel and not Path(args.native_wheel).is_file():
         parser.error(f"native wheel does not exist: {args.native_wheel}")
+    if args.package_wheel and not Path(args.package_wheel).is_file():
+        parser.error(f"package wheel does not exist: {args.package_wheel}")
     if not os.environ.get("ANDROID_HOME"):
         parser.error("ANDROID_HOME must point to the installed Android SDK")
     with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
