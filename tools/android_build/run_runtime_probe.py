@@ -117,7 +117,7 @@ def build_probe_command(
                 "'--platform', " + repr(wheel_platform) + ", '--python-version', "
                 + repr(python_version) + ", '--implementation', 'cp', '--abi', "
                 + repr(wheel_python) + ", '--target', probe_site, wheel_path]); "
-                "assert pip_status == 0, f'pip install failed for " + wheel_kind + f": {pip_status}'; "
+                "assert pip_status == 0, 'pip install failed for " + wheel_kind + ": ' + str(pip_status); "
                 "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
                 + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
             )
