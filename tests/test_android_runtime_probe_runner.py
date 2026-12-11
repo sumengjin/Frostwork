@@ -275,3 +275,45 @@ def test_runtime_probe_output_requires_native_and_pyyaml_install_proofs():
         require_wheel_install=True,
         require_pyyaml=True,
     )
+
+
+def test_runtime_probe_runner_installs_official_markupsafe_android_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        markupsafe_wheel="/tmp/markupsafe/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "'--platform', 'android_24_arm64_v8a'" in code
+    assert "FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success" in code
+    assert "import markupsafe._speedups as speedups" in code
+    assert "FROSTWORK_ANDROID_MARKUPSAFE=success" in code
+
+
+def test_runtime_probe_runner_allows_different_android_api_wheel_tags():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        native_wheel="/tmp/native/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+        markupsafe_wheel="/tmp/markupsafe/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert code.count("pip_main(['install'") == 2
+    assert "'--platform', 'android_29_arm64_v8a'" in code
+    assert "'--platform', 'android_24_arm64_v8a'" in code
+
+
+def test_runtime_probe_output_requires_markupsafe_install_and_runtime_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_MARKUPSAFE"):
+        validate_probe_output(
+            "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success",
+            require_wheel_install=True,
+            require_markupsafe=True,
+        )
+    validate_probe_output(
+        "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\\n"
+        "FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success\\nFROSTWORK_ANDROID_MARKUPSAFE=success",
+        require_wheel_install=True,
+        require_markupsafe=True,
+    )

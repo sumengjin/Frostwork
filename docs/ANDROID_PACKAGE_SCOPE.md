@@ -66,3 +66,8 @@ Inside DroidPy's isolated environment, install the main `droidpy-frostwork-compa
 ## Optional lxml backend
 
 The default Frostwork browser parser stays pure Python. When using Termux's prebuilt lxml package, install `python-lxml` from the Termux repository and `cssselect` from PyPI, then create `Page(parser="lxml")`. Do not ask pip to compile lxml from source on Android. The CI integration job exercises this optional backend with the Linux lxml wheel; Android ARM64 package availability remains a separate verification step.
+
+
+## Official upstream Android wheels
+
+MarkupSafe 3.0.4 publishes CPython 3.14 and 3.15 Android ARM64 wheels on PyPI using the `android_24_arm64_v8a` tag. Frostwork's Android test workflow pins each official file URL and SHA-256, installs the wheel with pip into the matching official CPython Android testbed, and exercises the compiled `markupsafe._speedups` extension. The wheel's API 24 minimum is compatible with Frostwork's API 29 test target; its platform tag is retained rather than rewritten. This path validates using an upstream Android wheel directly and does not count as a Frostwork source-built wheel.

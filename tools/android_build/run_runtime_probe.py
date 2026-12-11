@@ -67,6 +67,7 @@ def build_probe_command(
     native_extension: bool = False,
     native_wheel: str | Path | None = None,
     package_wheel: str | Path | None = None,
+    markupsafe_wheel: str | Path | None = None,
 ) -> list[str]:
     """Build the official testbed invocation for runtime and optional C-extension probes."""
     probe_code = (
@@ -77,11 +78,11 @@ def build_probe_command(
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
     selected_wheels = []
-    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel)):
+    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel)):
         if selected_wheel is None:
             continue
         wheel_match = re.fullmatch(
-            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
+            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
             Path(selected_wheel).name,
         )
         if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
@@ -89,10 +90,8 @@ def build_probe_command(
         selected_wheels.append((wheel_kind, wheel_match, Path(selected_wheel).name))
     if selected_wheels:
         wheel_python = selected_wheels[0][1].group(1)
-        wheel_platform = selected_wheels[0][1].group(3)
-        if any(match.group(1) != wheel_python or match.group(3) != wheel_platform
-               for _, match, _ in selected_wheels):
-            raise ProbeRunnerError("Android wheels must target the same CPython ABI and platform")
+        if any(match.group(1) != wheel_python for _, match, _ in selected_wheels):
+            raise ProbeRunnerError("Android wheels must target the same CPython ABI")
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         probe_code += (
             "import ensurepip, os, sys, zipfile; "
@@ -110,7 +109,8 @@ def build_probe_command(
             "sys.path.insert(0, pip_bootstrap); "
             "from pip._internal.cli.main import main as pip_main; "
         )
-        for wheel_kind, _, wheel_filename in selected_wheels:
+        for wheel_kind, wheel_match, wheel_filename in selected_wheels:
+            wheel_platform = wheel_match.group(3)
             probe_code += (
                 "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
                 "pip_status = pip_main(['install', '--no-index', '--no-deps', "
@@ -120,6 +120,7 @@ def build_probe_command(
                 "assert pip_status == 0, 'pip install failed for " + wheel_kind + ": ' + str(pip_status); "
                 "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
                 + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
+                + ("print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); " if wheel_kind == "markupsafe" else "")
             )
     if native_extension or native_wheel is not None:
         probe_code += (
@@ -143,6 +144,16 @@ def build_probe_command(
             "assert decoded == sample, (encoded, decoded); "
             "print('FROSTWORK_ANDROID_PYYAML=success'); "
         )
+    if markupsafe_wheel is not None:
+        probe_code += (
+            "import sysconfig; import markupsafe; "
+            "from markupsafe import Markup, escape; "
+            "import markupsafe._speedups as speedups; "
+            "assert str(escape('<tag>')) == '&lt;tag&gt;'; "
+            "assert isinstance(Markup('<b>safe</b>'), Markup); "
+            "assert speedups.__file__.endswith(sysconfig.get_config_var('EXT_SUFFIX')); "
+            "print('FROSTWORK_ANDROID_MARKUPSAFE=success'); "
+        )
     probe_code += "raise SystemExit(0)"
     return [
         python_executable, str(android_launcher), "test", "--managed", "maxVersion",
@@ -156,16 +167,20 @@ def validate_probe_output(
     require_native_extension: bool = False,
     require_wheel_install: bool = False,
     require_pyyaml: bool = False,
+    require_markupsafe: bool = False,
 ) -> None:
     """Fail closed unless the Android testbed emitted every requested proof marker."""
     required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
     if require_wheel_install:
         required.append("FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success")
-    if require_native_extension or (require_wheel_install and not require_pyyaml):
+    if require_native_extension:
         required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
     if require_pyyaml:
         required.append("FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success")
         required.append("FROSTWORK_ANDROID_PYYAML=success")
+    if require_markupsafe:
+        required.append("FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success")
+        required.append("FROSTWORK_ANDROID_MARKUPSAFE=success")
     missing = [marker for marker in required if marker not in output]
     if missing:
         raise ProbeRunnerError(
@@ -212,6 +227,7 @@ def run_runtime_probe(
     native_extension_path: str | Path | None = None,
     native_wheel_path: str | Path | None = None,
     package_wheel_path: str | Path | None = None,
+    markupsafe_wheel_path: str | Path | None = None,
 ) -> None:
     """Run runtime and optional native-extension checks inside the Android testbed."""
     python_executable = python_executable or sys.executable
@@ -225,7 +241,7 @@ def run_runtime_probe(
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
-    if native_extension_path is not None and (native_wheel_path is not None or package_wheel_path is not None):
+    if native_extension_path is not None and (native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None):
         raise ProbeRunnerError("--native-extension cannot be combined with wheel installation")
     if native_extension_path is not None:
         native_extension_path = Path(native_extension_path)
@@ -239,9 +255,10 @@ def run_runtime_probe(
         native_extension=native_extension_path is not None,
         native_wheel=(site_packages / ".wheelhouse" / Path(native_wheel_path).name if native_wheel_path is not None else None),
         package_wheel=(site_packages / ".wheelhouse" / Path(package_wheel_path).name if package_wheel_path is not None else None),
+        markupsafe_wheel=(site_packages / ".wheelhouse" / Path(markupsafe_wheel_path).name if markupsafe_wheel_path is not None else None),
     )
     wheelhouse = site_packages / ".wheelhouse"
-    selected_paths = [path for path in (native_wheel_path, package_wheel_path) if path is not None]
+    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path) if path is not None]
     if selected_paths:
         wheelhouse.mkdir(parents=True, exist_ok=True)
         for selected_path in selected_paths:
@@ -258,8 +275,9 @@ def run_runtime_probe(
     validate_probe_output(
         output,
         require_native_extension=native_extension_path is not None or native_wheel_path is not None,
-        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None,
+        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None,
         require_pyyaml=package_wheel_path is not None,
+        require_markupsafe=markupsafe_wheel_path is not None,
     )
 
 
@@ -270,6 +288,7 @@ def main() -> int:
     parser.add_argument("--native-extension", help="Optional ABI-tagged .so to import in the Android testbed")
     parser.add_argument("--native-wheel", help="Optional Frostwork native probe wheel to install through pip")
     parser.add_argument("--package-wheel", help="Optional upstream package wheel to install and exercise (PyYAML)")
+    parser.add_argument("--markupsafe-wheel", help="Optional official PyPI MarkupSafe Android ARM64 wheel")
     args = parser.parse_args()
     if not Path(args.probe).is_file():
         parser.error(f"probe script does not exist: {args.probe}")
@@ -277,12 +296,14 @@ def main() -> int:
         parser.error(f"runtime archive does not exist: {args.archive}")
     if args.native_extension and not Path(args.native_extension).is_file():
         parser.error(f"native extension does not exist: {args.native_extension}")
-    if args.native_extension and (args.native_wheel or args.package_wheel):
+    if args.native_extension and (args.native_wheel or args.package_wheel or args.markupsafe_wheel):
         parser.error("--native-extension cannot be combined with wheel installation")
     if args.native_wheel and not Path(args.native_wheel).is_file():
         parser.error(f"native wheel does not exist: {args.native_wheel}")
     if args.package_wheel and not Path(args.package_wheel).is_file():
         parser.error(f"package wheel does not exist: {args.package_wheel}")
+    if args.markupsafe_wheel and not Path(args.markupsafe_wheel).is_file():
+        parser.error(f"MarkupSafe wheel does not exist: {args.markupsafe_wheel}")
     if not os.environ.get("ANDROID_HOME"):
         parser.error("ANDROID_HOME must point to the installed Android SDK")
     with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
@@ -291,6 +312,7 @@ def main() -> int:
             native_extension_path=args.native_extension,
             native_wheel_path=args.native_wheel,
             package_wheel_path=args.package_wheel,
+            markupsafe_wheel_path=args.markupsafe_wheel,
         )
     return 0
 

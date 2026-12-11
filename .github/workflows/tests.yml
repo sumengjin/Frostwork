@@ -216,11 +216,32 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/pyyaml-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "PYYAML_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Install and exercise both Android wheels in one testbed session
+      - name: Download and verify the official PyPI MarkupSafe Android ARM64 wheel
+        run: |
+          set -euo pipefail
+          case "${{ matrix.python-minor }}" in
+            "3.14")
+              url="https://files.pythonhosted.org/packages/5c/c3/a944f3b0df22bd129e96915b9f4e98d2eeca6516687d7618304a966c3c74/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl"
+              sha256="4ed644d75aa94a2baf7ec3a96eaa160ea58c742eb9d27c6506053c5c40fc84ed"
+              filename="markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl"
+              ;;
+            "3.15")
+              url="https://files.pythonhosted.org/packages/a9/30/54d11f8ca027114898cab97421fb39e4ffd9ddf47cdbc44df2ec76722da9/markupsafe-3.0.4-cp315-cp315-android_24_arm64_v8a.whl"
+              sha256="737c9c3981998eba27f11786f84fddcbabc74068b72a4a1f454ea02094b57b65"
+              filename="markupsafe-3.0.4-cp315-cp315-android_24_arm64_v8a.whl"
+              ;;
+            *) echo "Unsupported CPython minor" >&2; exit 1 ;;
+          esac
+          wheel="$RUNNER_TEMP/$filename"
+          curl --fail --location --retry 3 --retry-all-errors "$url" --output "$wheel"
+          echo "$sha256  $wheel" | sha256sum --check --strict -
+          echo "MARKUPSAFE_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Install and exercise three Android wheels in one testbed session
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
-            --native-wheel "$NATIVE_WHEEL" --package-wheel "$PYYAML_ANDROID_WHEEL"
+            --native-wheel "$NATIVE_WHEEL" --package-wheel "$PYYAML_ANDROID_WHEEL" \
+            --markupsafe-wheel "$MARKUPSAFE_ANDROID_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
