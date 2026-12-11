@@ -193,11 +193,6 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/native-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "NATIVE_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Install Android wheel through pip and import native extension inside Android
-        run: |
-          python -m tools.android_build.run_runtime_probe \
-            --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
-            --native-wheel "$NATIVE_WHEEL"
       - name: Download and verify pinned PyYAML and LibYAML source archives
         run: |
           set -euo pipefail
@@ -221,6 +216,11 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/pyyaml-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "PYYAML_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Install Android wheel through pip and import native extension inside Android
+        run: |
+          python -m tools.android_build.run_runtime_probe \
+            --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
+            --native-wheel "$NATIVE_WHEEL"
       - name: Install and exercise upstream PyYAML wheel inside Android testbed
         run: |
           python -m tools.android_build.run_runtime_probe \
