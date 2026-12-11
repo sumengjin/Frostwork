@@ -126,6 +126,26 @@ def build_probe_command(
     ]
 
 
+def validate_probe_output(
+    output: str,
+    *,
+    require_native_extension: bool = False,
+    require_wheel_install: bool = False,
+) -> None:
+    """Fail closed unless the Android testbed emitted every requested proof marker."""
+    required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
+    if require_wheel_install:
+        required.append("FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success")
+    if require_native_extension or require_wheel_install:
+        required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
+    missing = [marker for marker in required if marker not in output]
+    if missing:
+        raise ProbeRunnerError(
+            "Android testbed exited without required proof marker(s): "
+            + ", ".join(missing)
+        )
+
+
 def run_runtime_probe(
     archive_path: str | Path,
     probe_path: str | Path,
@@ -171,7 +191,26 @@ def run_runtime_probe(
         wheelhouse = site_packages / ".wheelhouse"
         wheelhouse.mkdir(parents=True, exist_ok=True)
         shutil.copy2(native_wheel_path, wheelhouse / native_wheel_path.name)
-    subprocess.run(command, cwd=release_root, check=True)
+    completed = subprocess.run(
+        command,
+        cwd=release_root,
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    output = completed.stdout or ""
+    if output:
+        print(output, end="" if output.endswith("\\n") else "\\n")
+    if completed.returncode != 0:
+        raise subprocess.CalledProcessError(
+            completed.returncode, command, output=output
+        )
+    validate_probe_output(
+        output,
+        require_native_extension=native_extension_path is not None,
+        require_wheel_install=native_wheel_path is not None,
+    )
 
 
 def main() -> int:

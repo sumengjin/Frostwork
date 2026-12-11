@@ -130,3 +130,41 @@ def test_runtime_probe_runner_rejects_unexpected_wheel_filename():
             "/tmp/probe-site-packages",
             native_wheel="/tmp/not-a-valid-wheel.whl",
         )
+
+
+
+def test_runtime_probe_output_requires_android_runtime_marker():
+    import pytest
+
+    from tools.android_build.run_runtime_probe import (
+        ProbeRunnerError,
+        validate_probe_output,
+    )
+
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_RUNTIME_PROBE"):
+        validate_probe_output("Android testbed exited with no probe output")
+
+
+def test_runtime_probe_output_requires_pip_and_native_import_markers():
+    import pytest
+
+    from tools.android_build.run_runtime_probe import (
+        ProbeRunnerError,
+        validate_probe_output,
+    )
+
+    runtime = "FROSTWORK_ANDROID_RUNTIME_PROBE={}"
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_WHEEL_PIP_INSTALL"):
+        validate_probe_output(
+            runtime,
+            require_native_extension=True,
+            require_wheel_install=True,
+        )
+
+    validate_probe_output(
+        runtime
+        + "\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success"
+        + "\\nFROSTWORK_ANDROID_NATIVE_EXTENSION={}",
+        require_native_extension=True,
+        require_wheel_install=True,
+    )
