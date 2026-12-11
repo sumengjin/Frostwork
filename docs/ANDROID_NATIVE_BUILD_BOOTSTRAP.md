@@ -26,6 +26,10 @@ Each runtime URL, archive name, SHA-256, and libpython name is pinned in its ver
 - A Linux manylinux wheel or a Termux wheel must never be renamed and treated as an official CPython Android wheel.
 - Rust build scripts must use the NDK clang driver for aarch64-linux-android rather than a host linker.
 
+## C++17 extension proof
+
+The same Android ARM64 build and ELF dependency-closure pipeline now supports C++17 sources. The driver selects the NDK `clang++` frontend for `.cc`, `.cpp`, and `.cxx` inputs, enables the pinned libc++ headers/runtime selection, and retains the same Android API 29 target, exact CPython ABI, 16 KiB load-segment alignment, `--no-undefined` link policy, and recursive dependency-symbol audit. The C++ probe exercises standard-library containers, strings, and algorithms before exposing its result through the CPython C API. CI installs the resulting Android wheel through pip and imports it in both CPython 3.14 and 3.15 testbeds. This validates the C++ compiler path and this probe's runtime dependencies; it is not yet a general PEP 517 build backend or certification of third-party C++ packages.
+
 ## Verified first C-extension proof
 
 CI run [48675581815](https://github.com/sumengjin/Frostwork/actions/runs/48675581815) completed successfully with all 20 jobs passing. For CPython 3.14.11 and 3.15.3 it compiled the probe with NDK r30, audited the ELF, packaged a PEP 427 Android wheel, installed it through pip in the official Android testbed, and imported the extension. The managed testbed uses x86_64 with ARM64 translation; this is not physical-device certification.

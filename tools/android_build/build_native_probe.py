@@ -1,4 +1,4 @@
-"""Build and audit a tiny CPython Android C extension with the pinned NDK."""
+"""Build and audit a CPython Android ARM64 C++17 extension with the pinned NDK."""
 from __future__ import annotations
 
 import argparse
@@ -18,13 +18,16 @@ def compiler_command(*, clang: Path, source: Path, output: Path,
                      include_dir: Path, lib_dir: Path,
                      python_minor: str, api: int) -> list[str]:
     major, minor = python_minor.split(".", 1)
-    return [
+    command = [
         str(clang), f"--target=aarch64-linux-android{api}", "-fPIC",
         "-fvisibility=hidden", "-shared", "-Wl,--no-undefined",
         "-Wl,-z,max-page-size=16384", f"-Wl,-soname,{output.name}",
-        f"-I{include_dir}", f"-L{lib_dir}", str(source),
-        f"-lpython{major}.{minor}", "-o", str(output),
+        f"-I{include_dir}", f"-L{lib_dir}",
     ]
+    if source.suffix.lower() in {".cc", ".cpp", ".cxx"}:
+        command.extend(["-std=c++17", "-stdlib=libc++"])
+    command.extend([str(source), f"-lpython{major}.{minor}", "-o", str(output)])
+    return command
 
 
 def _run_readelf(readelf: Path, *arguments: str, target: Path) -> str:
@@ -80,15 +83,17 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
     lib_dir = prefix / "lib"
     libpython = lib_dir / f"libpython{python_minor}.so"
     prebuilt = ndk / "toolchains" / "llvm" / "prebuilt" / "linux-x86_64"
-    clang, readelf = prebuilt / "bin" / "clang", prebuilt / "bin" / "llvm-readelf"
+    is_cpp = source.suffix.lower() in {".cc", ".cpp", ".cxx"}
+    compiler = prebuilt / "bin" / ("clang++" if is_cpp else "clang")
+    readelf = prebuilt / "bin" / "llvm-readelf"
     sysroot = prebuilt / "sysroot"
-    for required in (include_dir / "Python.h", libpython, clang, readelf, source, sysroot):
+    for required in (include_dir / "Python.h", libpython, compiler, readelf, source, sysroot):
         if not required.exists():
             raise NativeBuildError(f"required build input is missing: {required}")
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"frostwork_native_probe{extension_suffix}"
     subprocess.run(
-        compiler_command(clang=clang, source=source, output=output,
+        compiler_command(clang=compiler, source=source, output=output,
                          include_dir=include_dir, lib_dir=lib_dir,
                          python_minor=python_minor, api=api),
         check=True, text=True, capture_output=True,
@@ -111,6 +116,7 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
         )
     except (ValueError, ElfAuditError) as exc:
         raise NativeBuildError(str(exc)) from exc
+    report["source_language"] = "c++17" if is_cpp else "c"
     print("FROSTWORK_ELF_AUDIT=" + json.dumps(report, sort_keys=True))
     return output
 
@@ -122,7 +128,7 @@ def main() -> int:
     parser.add_argument("--python-minor", required=True, choices=("3.14", "3.15"))
     parser.add_argument("--api", type=int, default=29)
     parser.add_argument("--extension-suffix", required=True, help="Exact suffix observed by the Android runtime probe")
-    parser.add_argument("--source", default="tools/android_build/native_probe.c")
+    parser.add_argument("--source", default="tools/android_build/native_probe.cpp")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
     output = build_native_probe(

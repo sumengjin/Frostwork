@@ -9,7 +9,7 @@ from tools.android_build.build_native_probe import (
 )
 
 
-def test_compiler_command_targets_android_api_and_links_matching_libpython(tmp_path):
+def test_c_compiler_command_targets_android_and_links_libpython(tmp_path):
     command = compiler_command(
         clang=Path("/ndk/bin/clang"),
         source=Path("/src/native_probe.c"),
@@ -24,6 +24,24 @@ def test_compiler_command_targets_android_api_and_links_matching_libpython(tmp_p
     assert "-Wl,--no-undefined" in command
     assert "-Wl,-z,max-page-size=16384" in command
     assert "-Wl,-soname,frostwork_native_probe.cpython-314-aarch64-linux-android.so" in command
+    assert "-std=c++17" not in command
+
+
+def test_cpp_compiler_command_uses_clangxx_and_cpp17(tmp_path):
+    command = compiler_command(
+        clang=Path("/ndk/bin/clang++"),
+        source=Path("/src/native_probe.cpp"),
+        output=Path("/out/frostwork_native_probe.cpython-315-aarch64-linux-android.so"),
+        include_dir=Path("/prefix/include/python3.15"),
+        lib_dir=Path("/prefix/lib"),
+        python_minor="3.15",
+        api=29,
+    )
+    assert command[0] == "/ndk/bin/clang++"
+    assert "--target=aarch64-linux-android29" in command
+    assert "-std=c++17" in command
+    assert "-stdlib=libc++" in command
+    assert "-lpython3.15" in command
 
 
 @pytest.mark.parametrize(
@@ -42,7 +60,7 @@ def test_builder_rejects_unprobed_or_mismatched_abi(tmp_path, minor, suffix):
             python_minor=minor,
             api=29,
             extension_suffix=suffix,
-            source=tmp_path / "native_probe.c",
+            source=tmp_path / "native_probe.cpp",
             output_dir=tmp_path / "out",
         )
 
@@ -55,6 +73,6 @@ def test_builder_rejects_api_target_drift(tmp_path):
             python_minor="3.14",
             api=24,
             extension_suffix=".cpython-314-aarch64-linux-android.so",
-            source=tmp_path / "native_probe.c",
+            source=tmp_path / "native_probe.cpp",
             output_dir=tmp_path / "out",
         )
