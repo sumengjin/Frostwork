@@ -97,9 +97,11 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 ### Phase 5.4 — Self-owned ARM64 native builder
 
+**Verified controlled PEP 517 milestone:** [run 48711683529](https://github.com/sumengjin/Frostwork/actions/runs/48711683529) passed all 20 jobs. The isolated setuptools fixture built a C++17 Android wheel for both CPython 3.14.11 and 3.15.3; both wheels passed ELF dependency/symbol auditing, installed through pip inside their Android testbeds, and imported with matching compile-time/runtime ABI markers. The runner now fails closed if the runtime, pip-install, or native-import proof markers are missing. This remains a controlled fixture proof, not yet a general adapter for arbitrary upstream projects or physical-device certification.
+
 - [x] Establish and verify the first C and C++17 NDK build drivers, ELF dependency audit, and ABI-tagged Android wheel proof for CPython 3.14/3.15.
 - [ ] Generalize the probe-specific driver into Frostwork-owned build orchestration with isolated build environments, dependency graphs, reproducible recipes, and provenance.
-- [ ] Validate the initial isolated setuptools PEP 517 C++17 Android wheel proof in CI for CPython 3.14/3.15, including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
+- [x] Validate the initial isolated setuptools PEP 517 C++17 Android wheel proof in CI for CPython 3.14/3.15, including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
 - [ ] Generalize the PEP 517 integration beyond the controlled setuptools fixture to representative upstream third-party projects and backend-specific cross-compilation adapters.
 - [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
 - [ ] Add Rust/Cargo/PyO3 and custom shared-library build paths when real package demand requires them.
