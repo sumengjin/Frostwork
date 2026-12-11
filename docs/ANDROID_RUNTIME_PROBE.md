@@ -56,3 +56,8 @@ This is a first C-extension build/import proof, not an installable wheel certifi
 - The testbed is using x86_64 emulator translation for the ARM64-targeted app. It is not a physical ARM64 device test.
 
 The next gate is a standards-compliant Android wheel: package the extension with the correct CPython ABI and Android platform tags, audit its metadata and ELF dependencies, then install it through pip in the Android testbed. Physical ARM64 device verification and DroidPy's real package-manager install/uninstall flow remain separate required gates.
+
+
+## C++17 and pip-installed Android wheel follow-up
+
+The first C extension proof above is historical. The subsequent C++17 wheel proof completed in [CI run 48706660440](https://github.com/sumengjin/Frostwork/actions/runs/48706660440): both CPython 3.14.11 and 3.15.3 built the C++17 module with NDK r30, passed the static ELF dependency-symbol audit, installed the `android_29_arm64_v8a` wheel through pip inside the Android testbed, and imported the extension successfully. The testbed import marker confirmed the compile-time and runtime CPython versions. This still uses the managed x86_64 emulator with ARM64 translation and does not certify a physical ARM64 device or arbitrary third-party PEP 517 packages.

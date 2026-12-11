@@ -75,14 +75,16 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 ### Phase 5.2 — First native extension proof
 
 - [x] Build a minimal C extension against each probed CPython ABI and link it to the matching libpython.
-- [x] Parse ELF64 headers/program headers directly and audit AArch64/ET_DYN identity, SONAME, matching libpython DT_NEEDED, dependency path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X segments, retained section headers, and 16 KiB PT_LOAD alignment. Undefined dynamic imports are reported; full dependency-export resolution remains open.
+- [x] Parse ELF64 headers/program headers directly and audit AArch64/ET_DYN identity, SONAME, matching libpython DT_NEEDED, dependency path hygiene, RPATH/RUNPATH policy, DT_TEXTREL, W^X segments, retained section headers, and 16 KiB PT_LOAD alignment.
+- [x] Resolve all required undefined dynamic imports against the exports in the recursively discovered `DT_NEEDED` dependency closure; report unresolved weak imports separately.
 - [x] Import the extension and exercise its version-reporting API in each official Android testbed.
-- [x] Build and audit a standards-compliant Android wheel with the exact CPython ABI and Android platform tag.
+- [x] Build and audit a standards-compliant PEP 427 Android wheel with the exact CPython ABI and Android platform tag.
 - [x] Install the wheel through pip in the official Android testbed.
+- [x] Extend the native probe path to C++17 and statically link the NDK C++ runtime for this proof; verify the wheel installs and imports on both runtimes.
 - [ ] Repeat the install/import/API test on a physical ARM64 device.
 - [ ] Verify installation and uninstall through DroidPy's real pip/package-manager flow.
 
-**Verified CI:** [run 48669809127](https://github.com/sumengjin/Frostwork/actions/runs/48669809127) passed all 20 jobs. Both CPython 3.14.11 and 3.15.3 Android jobs built an ABI-tagged wheel, installed it through pip inside Android, imported the extension, matched the compile-time Python ABI and runtime EXT_SUFFIX, and each passed 32 backend tests. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
+**Verified CI:** [run 48669809127](https://github.com/sumengjin/Frostwork/actions/runs/48669809127) passed all 20 jobs for the first C extension and pip-installed wheel. The later C++17 extension and wheel proof is [run 48706660440](https://github.com/sumengjin/Frostwork/actions/runs/48706660440), also 20/20 successful. Both CPython 3.14.11 and 3.15.3 Android jobs compiled the C++17 extension, audited the ELF dependency closure (61 required symbols resolved), installed the ABI-tagged Android wheel through pip, and imported it with matching compile-time/runtime Python versions. The testbed uses x86_64 emulator translation for the ARM64-targeted Android test app; physical ARM64 device validation is not implied.
 
 ### Phase 5.3 — Source-built CPython runtime expansion
 
@@ -95,8 +97,10 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 ### Phase 5.4 — Self-owned ARM64 native builder
 
-- [ ] Own Frostwork's ARM64 build driver, toolchain selection, environment isolation, dependency graph, and reproducible build recipes.
+- [x] Establish and verify the first C and C++17 NDK build drivers, ELF dependency audit, and ABI-tagged Android wheel proof for CPython 3.14/3.15.
+- [ ] Generalize the probe-specific driver into Frostwork-owned build orchestration with isolated build environments, dependency graphs, reproducible recipes, and provenance.
+- [ ] Add a real third-party PEP 517 source-build proof (first setuptools-based C/C++ package), including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
 - [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
-- [ ] Add C++, Rust/Cargo/PyO3, and custom shared-library build paths when real package demand requires them.
+- [ ] Add Rust/Cargo/PyO3 and custom shared-library build paths when real package demand requires them.
 - [ ] Build, audit, cache, and publish Android wheels with complete ABI/toolchain provenance.
 - [ ] Keep Termux as an explicit final fallback lane, never as an implicit source of official Android wheels.
