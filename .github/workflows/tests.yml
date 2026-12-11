@@ -177,23 +177,19 @@ jobs:
             ln -s "$sdkmanager_dir" "$ANDROID_HOME/cmdline-tools/latest"
           fi
           test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-      - name: Build and audit the Android ARM64 C++17 extension
+      - name: Build isolated third-party Android wheel through PEP 517
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cpython-release"
           tar -xzf "${{ matrix.archive }}" -C "$RUNNER_TEMP/cpython-release"
           prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
           test -n "$prefix"
-          python -m tools.android_build.build_native_probe \
+          python -m tools.android_build.build_pep517_probe \
             --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --python-minor "${{ matrix.python-minor }}" --api 29 \
             --extension-suffix "${{ matrix.extension-suffix }}" \
-            --output-dir "$RUNNER_TEMP/native-site-packages"
-          extension="$(find "$RUNNER_TEMP/native-site-packages" -maxdepth 1 -name 'frostwork_native_probe*.so' -print -quit)"
-          test -n "$extension"
-          python -m tools.android_build.build_native_probe_wheel \
-            --extension "$extension" --python-minor "${{ matrix.python-minor }}" \
-            --platform-tag "${{ matrix.platform-tag }}" --output-dir "$RUNNER_TEMP/native-wheelhouse"
+            --project tests/fixtures/pep517_cpp_probe \
+            --output-dir "$RUNNER_TEMP/native-wheelhouse"
           wheel="$(find "$RUNNER_TEMP/native-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "NATIVE_WHEEL=$wheel" >> "$GITHUB_ENV"
@@ -205,7 +201,7 @@ jobs:
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
-        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py
+        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py
 
   package:
     needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat, android-native-baseline]

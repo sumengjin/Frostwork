@@ -61,3 +61,8 @@ The next gate is a standards-compliant Android wheel: package the extension with
 ## C++17 and pip-installed Android wheel follow-up
 
 The first C extension proof above is historical. The subsequent C++17 wheel proof completed in [CI run 48706660440](https://github.com/sumengjin/Frostwork/actions/runs/48706660440): both CPython 3.14.11 and 3.15.3 built the C++17 module with NDK r30, passed the static ELF dependency-symbol audit, installed the `android_29_arm64_v8a` wheel through pip inside the Android testbed, and imported the extension successfully. The testbed import marker confirmed the compile-time and runtime CPython versions. This still uses the managed x86_64 emulator with ARM64 translation and does not certify a physical ARM64 device or arbitrary third-party PEP 517 packages.
+
+
+## PEP 517 build prototype
+
+The C++17 native probe is now also used as the source for a small setuptools PEP 517 fixture. The fixture pins isolated build requirements and invokes the actual `setuptools.build_meta` backend through `pip wheel`; Frostwork supplies the target Android CPython headers and libpython, NDK compiler/linker commands, probed extension suffix, and Android wheel tag. The produced wheel is validated and ELF-audited before it is sent through the existing Android testbed pip-install/import check. This prototype is awaiting CI validation and does not yet establish support for arbitrary upstream projects or build backends.

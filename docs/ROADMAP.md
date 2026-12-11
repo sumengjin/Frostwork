@@ -99,7 +99,8 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 
 - [x] Establish and verify the first C and C++17 NDK build drivers, ELF dependency audit, and ABI-tagged Android wheel proof for CPython 3.14/3.15.
 - [ ] Generalize the probe-specific driver into Frostwork-owned build orchestration with isolated build environments, dependency graphs, reproducible recipes, and provenance.
-- [ ] Add a real third-party PEP 517 source-build proof (first setuptools-based C/C++ package), including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
+- [ ] Validate the initial isolated setuptools PEP 517 C++17 Android wheel proof in CI for CPython 3.14/3.15, including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
+- [ ] Generalize the PEP 517 integration beyond the controlled setuptools fixture to representative upstream third-party projects and backend-specific cross-compilation adapters.
 - [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
 - [ ] Add Rust/Cargo/PyO3 and custom shared-library build paths when real package demand requires them.
 - [ ] Build, audit, cache, and publish Android wheels with complete ABI/toolchain provenance.

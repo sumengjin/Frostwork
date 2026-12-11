@@ -53,3 +53,10 @@ The checked-in baselines remain marked not device verified until the physical-de
 ## Verified C++17 wheel proof
 
 CI run [48706660440](https://github.com/sumengjin/Frostwork/actions/runs/48706660440) completed successfully with all 20 jobs passing. CPython 3.14.11 and 3.15.3 each compiled the C++17 probe with NDK r30 for Android API 29, passed the ELF64/AArch64/16 KiB alignment and dependency-symbol checks, produced the matching `cp314`/`cp315` Android wheel, installed it through pip inside the managed Android testbed, and imported the extension. The import marker confirmed the compile-time Python version, runtime version, and C++ standard-library checksum. The testbed is translated/emulated x86_64, not a physical ARM64 device. The wheel is manually assembled as a PEP 427 wheel; a general PEP 517 third-party package build pipeline remains a separate milestone.
+
+
+## PEP 517 third-party source-build prototype
+
+The next CI gate now uses a minimal third-party-style setuptools project under `tests/fixtures/pep517_cpp_probe`. Its `pyproject.toml` pins the isolated build requirements (`setuptools==80.9.0`, `wheel==0.45.1`) and selects `setuptools.build_meta`. Frostwork invokes it through `pip wheel` with PEP 517 build isolation enabled, injects the target CPython headers/libpython and NDK compiler/linker environment, overrides the extension suffix and Android wheel tags from the probed target ABI, then validates the produced wheel and audits its ELF dependency closure. The resulting wheel is passed to the existing Android testbed pip-install/import path.
+
+This is an initial controlled proof, not yet a general cross-compilation adapter for arbitrary upstream build backends. The fixture uses a small setuptools extension with a Frostwork-specific build configuration; broader backend support, declarative configuration, dependency recipe management, and physical-device validation remain open. CI evidence is pending for this prototype until the workflow completes successfully.
