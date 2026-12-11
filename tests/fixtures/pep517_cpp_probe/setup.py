@@ -52,10 +52,10 @@ class AndroidBuildExt(build_ext):
         self.compiler.set_executable(
             "compiler_cxx", shlex.split(required("FROSTWORK_ANDROID_CXX")) + ["-fPIC"]
         )
-        self.compiler.set_executable(
-            "linker_so", shlex.split(required("FROSTWORK_ANDROID_LINKER"))
-        )
-        print("FROSTWORK_PEP517_LINKER=" + repr(self.compiler.linker_so))
+        target_linker = shlex.split(required("FROSTWORK_ANDROID_LINKER"))
+        self.compiler.set_executable("linker_so", target_linker)
+        self.compiler.set_executable("linker_so_cxx", target_linker)
+        print("FROSTWORK_PEP517_LINKER=" + repr(target_linker))
         for extension in self.extensions:
             extension.include_dirs = [include_dir]
             extension.library_dirs = [lib_dir]
