@@ -62,3 +62,8 @@ The next CI gate now uses a minimal third-party-style setuptools project under `
 CI run [48711683529](https://github.com/sumengjin/Frostwork/actions/runs/48711683529) completed all 20 jobs successfully. Both CPython 3.14.11 and 3.15.3 built the isolated setuptools PEP 517 C++17 wheel, passed ELF dependency/symbol auditing, installed it through pip inside the Android testbed, and imported it. The runner now captures subprocess output and fails closed unless it sees the runtime-probe, pip-install, and native-extension import markers. This closes the controlled-fixture milestone; it does not certify arbitrary third-party projects or physical ARM64 devices.
 
 This remains an initial controlled proof, not yet a general cross-compilation adapter for arbitrary upstream build backends. The fixture uses a small setuptools extension with a Frostwork-specific build configuration; broader backend support, declarative configuration, dependency recipe management, and physical-device validation remain open.
+
+
+## First upstream PyPI native package: PyYAML
+
+Frostwork now has a source-build recipe for PyYAML 6.0.4 and LibYAML 0.2.6. It compiles LibYAML into a static Android ARM64 archive, then invokes the upstream custom PEP 517 backend in an isolated environment. The resulting wheel is retagged only after cross-compilation, its RECORD is regenerated, and its extension must pass the ELF dependency/symbol audit. The PyYAML source sdist has no PyPI provenance metadata; the recipe pins its exact SHA-256 and documents that limitation. The build remains unverified until CI and Android testbed installation succeed.

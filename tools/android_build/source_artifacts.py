@@ -16,7 +16,7 @@ class SourceArtifactError(ValueError):
     """Raised when a source archive fails provenance or extraction checks."""
 
 
-ALLOWED_SOURCE_HOSTS = {"www.python.org", "github.com", "codeload.github.com"}
+ALLOWED_SOURCE_HOSTS = {"www.python.org", "github.com", "codeload.github.com", "pypi.org", "files.pythonhosted.org"}
 
 
 def verify_sha256(path: str | Path, expected_sha256: str) -> str:
