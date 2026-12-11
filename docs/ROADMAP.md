@@ -102,8 +102,12 @@ These are runtime/package-manager responsibilities implemented in DroidPy and in
 - [x] Establish and verify the first C and C++17 NDK build drivers, ELF dependency audit, and ABI-tagged Android wheel proof for CPython 3.14/3.15.
 - [ ] Generalize the probe-specific driver into Frostwork-owned build orchestration with isolated build environments, dependency graphs, reproducible recipes, and provenance.
 - [x] Validate the initial isolated setuptools PEP 517 C++17 Android wheel proof in CI for CPython 3.14/3.15, including build requirements, backend invocation, wheel tagging, ELF audit, pip install, and import/API tests.
-- [ ] Generalize the PEP 517 integration beyond the controlled setuptools fixture to representative upstream third-party projects and backend-specific cross-compilation adapters.
+- [x] Build the first real upstream PyPI native source package (PyYAML 6.0.4) for CPython 3.14/3.15: verify pinned PyYAML/LibYAML inputs, cross-compile LibYAML, invoke PyYAML's PEP 517 backend with Android-only include/library paths, audit and tag the Android wheels, then pip-install and exercise the LibYAML-backed loader/dumper in the Android testbeds.
+- [ ] Generalize the PEP 517 integration beyond this PyYAML recipe to representative upstream third-party projects and backend-specific cross-compilation adapters.
 - [ ] Integrate LLVM/Clang/LLD and the Android NDK as replaceable compiler/linker backends rather than hard-coding one toolchain forever.
 - [ ] Add Rust/Cargo/PyO3 and custom shared-library build paths when real package demand requires them.
 - [ ] Build, audit, cache, and publish Android wheels with complete ABI/toolchain provenance.
 - [ ] Keep Termux as an explicit final fallback lane, never as an implicit source of official Android wheels.
+
+
+**First real upstream PyPI package proof:** [run 48744923838](https://github.com/sumengjin/Frostwork/actions/runs/48744923838) passed all 19 jobs. PyYAML 6.0.4 and LibYAML 0.2.6 source archives were hash-verified; LibYAML was cross-compiled for Android ARM64; PyYAML's PEP 517 backend produced ABI-tagged wheels for CPython 3.14.11 and 3.15.3; both wheels passed ELF auditing, installed through pip, and passed the LibYAML-backed runtime checks. Each Android testbed job also completed its 75-test backend suite. The managed testbed uses x86_64 emulator translation for the ARM64-targeted Android test app, so this is not physical ARM64 device certification.
